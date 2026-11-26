@@ -1,0 +1,66 @@
+# BESS Arbitrage Benchmark
+
+An installable Python research benchmark for battery arbitrage: physically feasible dynamic programming, binary MILP, independent dispatch validation, and chronological replay of real European electricity prices.
+
+The repository includes **336 downloaded DE-LU hourly day-ahead prices**, source/license metadata, an eight-day held-out evaluation, per-decision dispatch audits, and repeated accuracy/timing experiments. It is a small reproducible research baseline, not evidence of bankable trading returns.
+
+## Reproduce
+
+Python 3.12 is the recorded environment. From this repository:
+
+```sh
+python -m venv .venv
+# Linux/macOS: source .venv/bin/activate
+# Windows PowerShell: .venv\Scripts\Activate.ps1
+python -m pip install -r requirements-lock.txt
+python -m pip install --no-deps --no-build-isolation -e .
+pytest -q
+ruff check .
+python examples/dispatch.py
+bess evaluate
+```
+
+`bess evaluate` uses the committed historical snapshot and writes results locally. To retrieve it again, use `bess download`; this requires internet access and may encounter source rate limits. `bess study` independently runs the synthetic accuracy/scaling benchmark. Direct dependencies and the complete resolved environment are pinned; the lock is version-based, not hash-locked. Timing and solver tie-breaking can vary by platform.
+
+## Recorded held-out results
+
+Evaluation: **2024-03-30 00:00 UTC to 2024-04-07 00:00 UTC**, 192 hourly decisions. Development: March 27–29; March 24–26 supplies initial history. The split and policy configuration were declared before evaluation; no tuning was performed. Every method starts at 5 MWh and returns to 5 MWh each UTC midnight.
+
+| Policy | Net profit (€) | Equivalent full cycles | Gap to daily foresight (€) |
+|---|---:|---:|---:|
+| Constant-energy hold (loss replacement) | -50.81 | 0.048 | 7,343.41 |
+| Persistence forecast + MILP | -47.51 | 0.048 | 7,340.12 |
+| Seasonal forecast + MILP | 5,958.83 | 16.991 | 1,333.78 |
+| Seasonal forecast + DP (101 base states) | 5,954.20 | 16.967 | 1,338.41 |
+| Daily perfect foresight + MILP | 7,292.61 | 15.513 | 0.00 |
+
+Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All recorded aggregate terminal residuals were zero; the largest energy/power violations were floating-point scale (<1e-12). Forecast optimization and realized performance are different: a discretized policy can occasionally outperform MILP on realized prices without having a better forecast objective.
+
+See [full metrics](results/backtest.csv), [dispatch audits](results), [environment and configuration](results/environment.json), and [accuracy/timing samples](results/grid_timing.csv). Timing is measured, not extrapolated: 3 repetitions at 10, 24 and 48 intervals for MILP and four DP grids. The 10-interval synthetic MILP net profit is €805.365829; DP error falls from €25.3160 at 21 states to €4.4355 at 161 states. These timings include an initial cold MILP call outside the recorded repetitions for the reference solution and are not process-cold measurements.
+
+## Research design
+
+- Charge/discharge powers are grid-side MW; state is MWh. Losses scale with interval duration, and charging/discharging are mutually exclusive.
+- DP chooses exact state-to-state flows and never rounds successor energy. Initial and terminal energies are explicitly included, even off-grid. Feasible grid solutions are lower bounds on continuous perfect-information optima; a coarse grid can be infeasible when the continuous problem is feasible.
+- MILP uses SciPy's bundled HiGHS with continuous energy/power and binary operating modes. Non-optimal exits are rejected. Status, relative MIP gap and independent residuals are retained.
+- Rolling dispatch uses the same forecasts for DP and MILP, acts for one interval, then carries actual physical energy forward. Future realized prices are accessible only to the separately labelled foresight comparator.
+- Conservative information availability is interval end + 24 hours. Seasonal forecasts repeat the latest available price for each UTC clock hour; persistence repeats the last available observation. Historical publication/revision archives are unavailable, so this is an explicit simulation assumption, not a point-in-time vendor-data guarantee.
+
+Read [model](docs/model.md), [data provenance](docs/data.md), and [backtest protocol](docs/backtest.md). Core functionality lives in `src/bess`; the executable example imports the package. CI runs offline correctness tests, lint, and the example.
+
+## Scope and next research steps
+
+This short period cannot establish robustness. The model excludes bids, auctions/gate closures, imbalance settlement, fees, network charges, liquidity, availability and market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
+
+1. Extend chronological evaluation across seasons and years, with a predeclared policy-selection protocol and uncertainty estimates.
+2. Add interval-aware rolling policies and a verified 15-minute historical adapter; the optimization core already supports variable durations, while this importer/backtest deliberately accepts hourly data only.
+3. Archive publication/revision vintages and implement market-specific bidding and settlement mechanics.
+4. Calibrate cycle/calendar aging and add degradation sensitivity studies.
+5. Add probabilistic forecasts and stochastic/robust control, with matched information and terminal treatment.
+6. Add memory profiling, solver-version reporting beyond SciPy, hash-locked supply-chain artifacts, and longer repeated timing runs.
+
+## Attribution and licensing
+
+Inspired by [SaeedAkbary/BESS_DynamicProgramming_vs_MILP](https://github.com/SaeedAkbary/BESS_DynamicProgramming_vs_MILP), source revision `83823691195d0666942afe633e2dd629a1fe77d8`. The example price vector and battery assumptions retain that project's lineage. Its MIT license is preserved verbatim in [LICENSE](LICENSE); this implementation is independently organized.
+
+Historical prices: **Bundesnetzagentur | SMARD.de, via Fraunhofer ISE Energy-Charts**, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Data are converted to UTC and filtered to the declared interval without imputation. Their license is separate from the software MIT license. See the exact response license and retrieval/hash information in [metadata](data/historical/metadata.json).
