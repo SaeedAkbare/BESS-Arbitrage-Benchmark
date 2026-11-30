@@ -1,15 +1,14 @@
 {
   "battery": {
-    "capacity": 10.0,
-    "power": 5.0,
+    "capacity": 10,
+    "power": 5,
     "charge_efficiency": 0.95,
     "discharge_efficiency": 0.95,
     "hourly_loss": 0.001,
     "throughput_cost": 0.1
   },
   "python": "3.12.14",
-  "platform": "Windows-11-10.0.26300-SP0",
-  "processor": "Intel64 Family 6 Model 197 Stepping 2, GenuineIntel",
+  "platform": "Windows 11",
   "versions": {
     "numpy": "2.2.6",
     "scipy": "1.15.3",
