@@ -40,13 +40,13 @@ Evaluation: **2024-03-30 00:00 UTC to 2024-04-07 00:00 UTC**, 192 hourly decisio
 | Seasonal forecast + DP (101 base states) | 5,954.20 | 16.967 | 1,338.41 |
 | Daily perfect foresight + MILP | 7,292.61 | 15.513 | 0.00 |
 
-Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All recorded aggregate terminal residuals were zero; the largest energy/power violations were floating-point scale (<1e-12). Forecast optimization and realized performance are different: a discretized policy can occasionally outperform MILP on realized prices without having a better forecast objective.
+Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All recorded aggregate terminal residuals were zero; the largest energy/power violations were floating-point scale (less than 1e-12). Forecast optimization and realized performance are different: a discretized policy can occasionally outperform MILP on realized prices without having a better forecast objective.
 
 See [full metrics](results/backtest.csv), [dispatch audits](results), [environment and configuration](results/environment.json), and [accuracy/timing samples](results/grid_timing.csv). Timing is measured, not extrapolated: 3 repetitions at 10, 24 and 48 intervals for MILP and four DP grids. The 10-interval synthetic MILP net profit is €805.365829; DP error falls from €25.3160 at 21 states to €4.4355 at 161 states. These timings include an initial cold MILP call outside the recorded repetitions for the reference solution and are not process-cold measurements.
 
 ## Mathematical formulation
 
-Both solvers address the same deterministic finite-horizon battery arbitrage problem, with prescribed initial and terminal stored energy. The input prices are forecasts except in the separately identified perfect-foresight comparator.
+Both solvers address the same deterministic finite-horizon battery arbitrage problem, with prescribed initial and terminal stored energy. In forecast-based replay the input prices are forecasts; the perfect-foresight comparator uses realized prices, and synthetic examples use prescribed price vectors.
 
 ### Sets and indices
 
@@ -128,7 +128,7 @@ Construct the base grid and augment it with the prescribed endpoints:
 \cup\{E_{\mathrm{init}},E_{\mathrm{term}}\}.
 ```
 
-After sorting and removing duplicates, denote its elements by $g_i$, indexed by $\mathcal{I}$, where $M=\lvert\mathcal{G}\rvert$. Define endpoint indices $i_{\mathrm{init}}$ and $i_{\mathrm{term}}$ uniquely by $g_{i_{\mathrm{init}}}=E_{\mathrm{init}}$ and $g_{i_{\mathrm{term}}}=E_{\mathrm{term}}$.
+After sorting and removing duplicates, denote its elements by $g_i$, indexed by $\mathcal{I}$, where $M$ is the number of distinct grid points. Define endpoint indices $i_{\mathrm{init}}$ and $i_{\mathrm{term}}$ uniquely by $g_{i_{\mathrm{init}}}=E_{\mathrm{init}}$ and $g_{i_{\mathrm{term}}}=E_{\mathrm{term}}$.
 
 At stage $t$, the state is current grid index $i$ (energy $g_i$); the decision is successor index $\ell$ (energy $g_{\ell}$). For each $t\in\mathcal{T}$ and $i,\ell\in\mathcal{I}$, define the implied flows:
 
@@ -175,15 +175,15 @@ A state with no feasible continuation to the prescribed terminal energy has valu
 
 ```math
 \begin{aligned}
-i_{t+1}&\in\operatorname*{arg\,max}_{\ell\in\mathcal{A}_t(i_t)}
-\{r_{t,i_t,\ell}+V_{t+1,\ell}\},\\
+i_{t+1}&\in\mathcal{A}_t(i_t),\\
+V_{t,i_t}&=r_{t,i_t,i_{t+1}}+V_{t+1,i_{t+1}},\\
 c_t&=c_{t,i_t,i_{t+1}},\\
 d_t&=d_{t,i_t,i_{t+1}},\\
 e_t&=g_{i_t}\qquad (t\in\mathcal{K}).
 \end{aligned}
 ```
 
-The first three lines apply to every $t\in\mathcal{T}$. The code selects one maximizing successor and allows a numerical power tolerance of $10^{-10}$ MW. The transition equations enforce mutual exclusion without a binary variable and conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the MILP optimum, up to numerical tolerance.
+The first four lines apply to every $t\in\mathcal{T}$. The code selects one maximizing successor and allows a numerical power tolerance of $10^{-10}$ MW. The transition equations enforce mutual exclusion without a binary variable and conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the MILP optimum, up to numerical tolerance.
 
 ### Application to the commercial replay
 
@@ -232,8 +232,8 @@ schedule at the preceding local noon using only prices from delivery days before
 the bidding day. It supports 23/24/25-hour historical delivery days, assumes full
 clearing at archived prices, and applies explicit per-MWh trading fees and wear
 charges plus pro-rata fixed operating expenses. Compare rolling hourly medians,
-last-observation profiles, hold, and a separately identified perfect-foresight
-upper bound using DP and MILP.
+last-observation profiles, hold, and a separately identified daily perfect-foresight
+comparator using DP and MILP (not a global upper bound with endogenous ageing).
 
 ```sh
 python examples/commercial.py
