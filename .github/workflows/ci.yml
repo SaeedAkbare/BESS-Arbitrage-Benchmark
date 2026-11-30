@@ -13,3 +13,22 @@ jobs:
       - run: ruff check .
       - run: pytest -q
       - run: python examples/dispatch.py
+      - run: python examples/commercial.py
+  historical:
+    if: github.ref == 'refs/heads/commercial-realism' || github.head_ref == 'commercial-realism'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r requirements-lock.txt
+      - run: python -m pip install --no-deps --no-build-isolation -e .
+      - run: python examples/multiyear.py --download
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multiyear-results
+          path: |
+            results/multiyear/
+            data/long/
