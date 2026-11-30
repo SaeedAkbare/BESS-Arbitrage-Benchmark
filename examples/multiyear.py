@@ -16,7 +16,10 @@ def main():
     parser.add_argument("--data", default="data/long")
     parser.add_argument("--out", default="results/multiyear")
     parser.add_argument("--download", action="store_true")
+    parser.add_argument("--delay", type=float, default=15, help="Seconds between new downloads")
     args = parser.parse_args()
+    if args.delay < 0:
+        parser.error("--delay must be nonnegative")
     data, out = Path(args.data), Path(args.out)
     data.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
@@ -24,9 +27,11 @@ def main():
     frames, manifest = [], []
     for left, right in zip(bounds[:-1], bounds[1:]):
         folder = data / left.strftime("%Y-%m")
-        if args.download and not (folder / "prices.csv").exists():
+        complete = all((folder / name).is_file() for name in ("prices.csv", "raw.json", "metadata.json"))
+        if args.download and not complete:
+            print(f"Downloading {left:%Y-%m}", flush=True)
             download(folder, left.isoformat(), right.isoformat())
-            sleep(2)
+            sleep(args.delay)
         frame = read_prices(folder / "prices.csv")
         if frame.timestamp.iloc[0] != left or frame.timestamp.iloc[-1] + pd.Timedelta(hours=1) != right:
             raise ValueError(f"Incomplete month: {folder}")
