@@ -69,6 +69,38 @@ The synthetic benchmark compares the two solvers on identical inputs at 10, 24 a
 
 At 24 intervals, DP with 21 base states is approximately 11.8 times faster than MILP, but has a EUR 52.63 objective gap. With 161 base states, DP is approximately 1.7 times faster and the gap falls to EUR 7.31. At 48 intervals, the corresponding fine-grid speed advantage narrows to approximately 1.3 times. This illustrates the trade-off between computational time and discretization accuracy. These are small synthetic instances with three repetitions per configuration, not process-cold timings or evidence of universal runtime superiority. See the [raw timing measurements](results/grid_timing.csv).
 
+## Extended solver performance benchmark (15-minute dispatch)
+
+All 60 configurations completed 20 measured runs each (1,200 total), following one warm-up per configuration. The same 5 MW / 10 MWh battery and EUR 6/MWh throughput cost were used for both methods. Synthetic daily, volatile and negative-price-spike profiles use seed 2026; these are controlled stress tests, not historical market data. See [successful GitHub Actions run](https://github.com/SaeedAkbare/BESS-Arbitrage-Benchmark/actions/runs/46524925821) and [benchmark script](examples/extended_benchmark.py).
+
+**Operational takeaway:** DP with 81 grid states offers lower median latency in 11 of 12 tested horizon/price combinations. MILP is faster than DP with 161 or more states in all 12 combinations. Increasing DP resolution improves objective accuracy but substantially increases runtime and, at the finest grid, peak process memory.
+
+### Seven-day dispatch (672 quarter-hour intervals)
+
+| Price regime | Solver | DP states | Median (ms) | P95 (ms) | Objective gap (%) | Peak RSS (MiB) |
+|---|---|---:|---:|---:|---:|---:|
+| daily | MILP | — | 100.38 | 101.99 | 0.00 | 110.92 |
+| daily | DP | 81 | 54.55 | 55.23 | 0.29 | 87.32 |
+| daily | DP | 161 | 168.20 | 170.99 | 0.19 | 89.65 |
+| daily | DP | 321 | 736.08 | 752.94 | 0.14 | 95.73 |
+| daily | DP | 641 | 3725.59 | 3824.29 | 0.10 | 119.14 |
+| volatile | MILP | — | 144.77 | 146.33 | 0.00 | 105.36 |
+| volatile | DP | 81 | 54.03 | 54.81 | 4.34 | 88.38 |
+| volatile | DP | 161 | 165.90 | 168.07 | 2.43 | 89.89 |
+| volatile | DP | 321 | 735.06 | 740.73 | 1.26 | 96.35 |
+| volatile | DP | 641 | 3507.37 | 3628.43 | 0.68 | 119.36 |
+| negative spikes | MILP | — | 121.49 | 124.47 | 0.00 | 105.98 |
+| negative spikes | DP | 81 | 54.02 | 55.14 | 4.19 | 87.83 |
+| negative spikes | DP | 161 | 166.39 | 170.12 | 2.88 | 89.88 |
+| negative spikes | DP | 321 | 728.98 | 735.77 | 1.46 | 96.59 |
+| negative spikes | DP | 641 | 3819.61 | 3870.14 | 0.73 | 118.92 |
+
+For the volatile seven-day case, DP with 81 states takes 54.03 ms versus 144.77 ms for MILP, but sacrifices 4.34% of the reference objective. With 641 states, the gap falls to 0.68% while runtime rises to 3.51 seconds. For the smooth seven-day case, 81-state DP is already within 0.29% of MILP. Thus solver selection depends on the required accuracy and price regime, not just the horizon.
+
+Runtimes are wall-clock measurements including the solver's internal physical validation, with 20 repetitions per configuration. P95 is an empirical percentile, not a latency guarantee. Peak RSS includes Python, native libraries and warm-up, not isolated solver allocations. These results concern one implementation of each solver on one runner, one battery and one synthetic realization per regime; they do not establish production latency or universal solver superiority. The three-year historical commercial replay is a separate experiment.
+
+Reproduce on Linux with `python examples/extended_benchmark.py`. Full summary, individual timing samples and environment metadata are available in the linked workflow artifact (subject to retention).
+
 ## Five key questions this repository answers
 
 1. **How profitable could battery arbitrage be?**  
