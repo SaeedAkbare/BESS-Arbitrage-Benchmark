@@ -44,6 +44,16 @@ Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All re
 
 See [full metrics](results/backtest.csv), [dispatch audits](results), [environment and configuration](results/environment.json), and [accuracy/timing samples](results/grid_timing.csv). Timing is measured, not extrapolated: 3 repetitions at 10, 24 and 48 intervals for MILP and four DP grids. The 10-interval synthetic MILP net profit is €805.365829; DP error falls from €25.3160 at 21 states to €4.4355 at 161 states. These timings include an initial cold MILP call outside the recorded repetitions for the reference solution and are not process-cold measurements.
 
+## Key research questions
+
+1. **How profitable could battery arbitrage be?** What economic surplus can a 5 MW / 10 MWh battery generate under historical German-Luxembourg day-ahead prices and assumed commercial costs?
+2. **How do DP and MILP compare?** What are the trade-offs in optimization accuracy, computation time and realized economic performance?
+3. **How much does forecast quality matter?** How do historical median and last-profile forecasts compare with a hold strategy and a daily perfect-foresight benchmark?
+4. **How sensitive are returns to costs and battery ageing?** How do trading fees, wear provisions, operating expenses and declining usable capacity affect scenario profitability and final battery health?
+5. **What financial downside risk does the strategy face?** What do loss days, maximum drawdown, daily Value at Risk (VaR) and Expected Shortfall (ES) reveal about the historical replay?
+
+These questions are evaluated within the documented simulation assumptions; the results do not establish executable trading returns or investment bankability.
+
 ## Mathematical formulation
 
 Both solvers address the same deterministic finite-horizon battery arbitrage problem, with prescribed initial and terminal stored energy. In forecast-based replay the input prices are forecasts; the perfect-foresight comparator uses realized prices, and synthetic examples use prescribed price vectors.
