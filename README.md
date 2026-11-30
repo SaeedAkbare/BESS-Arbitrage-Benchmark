@@ -73,12 +73,37 @@ estimates from the eight-day example are illustrative only. Default CAPEX
 Sensitivity scenarios also use zero and higher variable costs. Wear is a
 linear economic proxy, not a physical aging model or actual cash payment.
 No debt, tax, investment NPV, imbalance, partial fills, grid charges,
-intraday trading, capacity fade or historical price vintages are modeled.
+intraday trading or historical price vintages are modeled in the short example.
 The daily terminal inventory constraint remains in force. The archived hourly
 product is not a representation of current quarter-hour trading.
 
-A longer historical evaluation is supported by the runner but must be
-downloaded, verified and executed separately; no multi-year results are claimed.
+### Multi-year evaluation and ageing
+
+```sh
+python examples/multiyear.py --download
+```
+
+This fixed protocol evaluates local delivery dates 2022-01-01 through
+2024-12-31, with December 2021 warm-up and a 28-day rolling forecast
+window. Monthly downloads preserve raw responses and source metadata;
+the runner validates contiguous hourly coverage and records hashes.
+It produces daily and aggregate scenario tables. No tuning on evaluation
+outcomes is performed. Network errors and incomplete coverage fail explicitly.
+
+The optional ageing model reduces nameplate state of health by 1.5 percentage
+points per year plus 0.004 percentage points per nameplate equivalent full
+cycle in the base scenario. A higher-fade sensitivity and a no-fade control
+are included. These are illustrative parameters, not chemistry-specific
+estimates. Capacity updates between delivery days, carrying stored MWh
+rather than rescaling inventory. The model stops at its retirement threshold
+(70% SOH by default); replacement is not simulated. The daily oracle is
+clairvoyant within each day, not a global upper bound when ageing is endogenous.
+The wear charge remains a separate economic provision; it is not an actual
+cash payment. The model does not resolve temperature, depth-of-discharge
+effects, nonlinear ageing or cell-level physics.
+
+Multi-year results are not claimed until the workflow has completed and
+its artifacts have been checked.
 
 ## Scope and next research steps
 
