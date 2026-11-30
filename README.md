@@ -44,13 +44,38 @@ Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All re
 
 See [full metrics](results/backtest.csv), [dispatch audits](results), [environment and configuration](results/environment.json), and [accuracy/timing samples](results/grid_timing.csv). Timing is measured, not extrapolated: 3 repetitions at 10, 24 and 48 intervals for MILP and four DP grids. The 10-interval synthetic MILP net profit is €805.365829; DP error falls from €25.3160 at 21 states to €4.4355 at 161 states. These timings include an initial cold MILP call outside the recorded repetitions for the reference solution and are not process-cold measurements.
 
+
+### Computational time and solution accuracy
+
+The synthetic benchmark compares the two solvers on identical inputs at 10, 24 and 48 dispatch intervals. Times below are arithmetic means of three recorded end-to-end runs (milliseconds), not extrapolations. The objective gap is the MILP reference objective minus the DP objective in EUR.
+
+| Horizon (intervals) | Method | DP base states | Mean end-to-end time (ms) | Objective gap to MILP (EUR) |
+|---:|---|---:|---:|---:|
+| 10 | MILP | — | 4.29 | 0.00 |
+| 10 | DP | 21 | 0.70 | 25.32 |
+| 10 | DP | 41 | 0.84 | 17.38 |
+| 10 | DP | 81 | 1.79 | 8.75 |
+| 10 | DP | 161 | 2.67 | 4.44 |
+| 24 | MILP | — | 7.04 | 0.00 |
+| 24 | DP | 21 | 0.60 | 52.63 |
+| 24 | DP | 41 | 0.72 | 26.29 |
+| 24 | DP | 81 | 1.27 | 13.64 |
+| 24 | DP | 161 | 4.05 | 7.31 |
+| 48 | MILP | — | 9.76 | 0.00 |
+| 48 | DP | 21 | 0.96 | 118.47 |
+| 48 | DP | 41 | 1.26 | 57.85 |
+| 48 | DP | 81 | 2.49 | 30.08 |
+| 48 | DP | 161 | 7.65 | 16.20 |
+
+At 24 intervals, DP with 21 base states is approximately 11.8 times faster than MILP, but has a EUR 52.63 objective gap. With 161 base states, DP is approximately 1.7 times faster and the gap falls to EUR 7.31. At 48 intervals, the corresponding fine-grid speed advantage narrows to approximately 1.3 times. This illustrates the trade-off between computational time and discretization accuracy. These are small synthetic instances with three repetitions per configuration, not process-cold timings or evidence of universal runtime superiority. See the [raw timing measurements](results/grid_timing.csv).
+
 ## Five key questions this repository answers
 
 1. **How profitable could battery arbitrage be?**  
    Under the base-case assumptions, a 5 MW / 10 MWh battery using the median-price forecast and MILP generated EUR 743,805 in simulated economic surplus over 2022–2024 (24.79% of assumed CAPEX, not annualized or an IRR).
 
 2. **How do DP and MILP compare?**  
-   Median-profile DP generated EUR 741,550 versus EUR 743,805 for MILP. In the 10-interval synthetic benchmark, refining the DP grid from 21 to 161 states reduced the optimization gap from EUR 25.32 to EUR 4.44; the repository also reports measured solver runtimes.
+   Median-profile DP generated EUR 741,550 versus EUR 743,805 for MILP. In the 10-interval synthetic benchmark, refining the DP grid from 21 to 161 states reduced the optimization gap from EUR 25.32 to EUR 4.44; at 24 intervals, mean end-to-end runtime was 7.04 ms for MILP, 0.60 ms for DP with 21 base states and 4.05 ms for DP with 161 base states. See the computational time and solution accuracy table above.
 
 3. **How much does forecast quality matter?**  
    Median-profile MILP outperformed last-profile MILP (EUR 618,029) and the hold strategy (a loss of EUR 109,350). The non-tradable daily perfect-foresight comparator generated EUR 972,065; it is not a global upper bound with endogenous ageing.
