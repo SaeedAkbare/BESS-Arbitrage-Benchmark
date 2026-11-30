@@ -1,6 +1,6 @@
 # BESS Arbitrage Benchmark
 
-An installable Python research benchmark for battery arbitrage: physically feasible dynamic programming, binary MILP, independent dispatch validation, and chronological replay of real European electricity prices.
+An installable Python computational optimization benchmark for battery arbitrage: physically feasible dynamic programming, binary MILP, independent dispatch validation, and chronological replay of real European electricity prices.
 
 The repository combines a reproducible eight-day physical optimization benchmark with a **three-year commercial scenario evaluation (2022–2024; 1,096 delivery days)** using historical DE-LU day-ahead prices. It compares DP and MILP, pre-auction forecasts, transaction fees, economic wear provisions, capacity fade and financial downside risk. Results are simulated, not evidence of bankable trading returns.
 
@@ -107,7 +107,7 @@ Reproduce on Linux with `python examples/extended_benchmark.py`. Full summary, i
    Under the base-case assumptions, a 5 MW / 10 MWh battery using the median-price forecast and MILP generated EUR 743,805 in simulated economic surplus over 2022–2024 (24.79% of assumed CAPEX, not annualized or an IRR).
 
 2. **How do DP and MILP compare?**  
-   Median-profile DP generated EUR 741,550 versus EUR 743,805 for MILP. In the 10-interval synthetic benchmark, refining the DP grid from 21 to 161 states reduced the optimization gap from EUR 25.32 to EUR 4.44; at 24 intervals, mean end-to-end runtime was 7.04 ms for MILP, 0.60 ms for DP with 21 base states and 4.05 ms for DP with 161 base states. See the computational time and solution accuracy table above.
+   In the historical replay, median-profile DP generated EUR 741,550 versus EUR 743,805 for MILP. In the separate extended synthetic benchmark, 81-state DP had lower median runtime in 11 of 12 horizon/price combinations, while MILP was faster than DP with 161 or more states in all 12. For volatile seven-day dispatch, 81-state DP took 54.03 ms versus 144.77 ms for MILP, with a 4.34% objective gap; 641-state DP reduced the gap to 0.68% but took 3.51 seconds. Solver selection therefore depends on the required accuracy, price regime and computational budget. These findings apply to the tested implementations and environment.
 
 3. **How much does forecast quality matter?**  
    Median-profile MILP outperformed last-profile MILP (EUR 618,029) and the hold strategy (a loss of EUR 109,350). The non-tradable daily perfect-foresight comparator generated EUR 972,065; it is not a global upper bound with endogenous ageing.
@@ -118,7 +118,7 @@ Reproduce on Linux with `python examples/extended_benchmark.py`. Full summary, i
 5. **What financial downside risk does the strategy face?**  
    Base-case median-profile MILP recorded 114 loss days out of 1,096 and a maximum cumulative economic-surplus drawdown of approximately EUR 809. The evaluation also calculates historical daily loss VaR and Expected Shortfall.
 
-These are historical simulation results under documented scenario assumptions, not realized trading returns or evidence of investment bankability. See [recorded multi-year results](#recorded-multi-year-results) and [accuracy/timing samples](results/grid_timing.csv).
+The commercial figures are historical simulation results under documented scenario assumptions, not realized trading returns or evidence of investment bankability. Computational timing and objective-gap results come from separate synthetic benchmarks. See [recorded multi-year results](#recorded-multi-year-results) and [accuracy/timing samples](results/grid_timing.csv).
 
 ## Mathematical formulation
 
@@ -284,7 +284,7 @@ B_q=\sum_{t\in\mathcal{T}_q}
 
 The reported period surplus is B<sub>0</sub> + … + B<sub>Q−1</sub>. Fixed OPEX is independent of dispatch and therefore excluded from the solver objective.
 
-Let E<sub>nom</sub> be nameplate capacity and H<sub>q</sub> be state of health at the start of day q. Available capacity is E<sub>max,q</sub>=E<sub>nomH</sub><sub>q</sub> for q ∈ 𝒬. The health trajectory is indexed by q=0,…,Q so that H<sub>Q</sub> denotes the final state of health after the last delivery day. The daily energy boundary conditions are
+Let E<sub>nom</sub> be nameplate capacity and H<sub>q</sub> be state of health at the start of day q. Available capacity is E<sub>max,q</sub> = E<sub>nom</sub> × H<sub>q</sub> for q ∈ 𝒬. The health trajectory is indexed by q=0,…,Q so that H<sub>Q</sub> denotes the final state of health after the last delivery day. The daily energy boundary conditions are
 
 ```math
 \begin{aligned}
@@ -300,7 +300,7 @@ The initial state of health is H<sub>0</sub>=1. Each daily MILP or DP uses the s
 
 Implementation: [DP and MILP solvers](src/bess/optimize.py), [physical replay](src/bess/model.py), and [commercial replay](src/bess/commercial.py).
 
-## Research design
+## Benchmark design
 
 - Charge/discharge powers are grid-side MW; state is MWh. Losses scale with interval duration, and charging/discharging are mutually exclusive.
 - DP chooses exact state-to-state flows and never rounds successor energy. Initial and terminal energies are explicitly included, even off-grid. Feasible grid solutions are lower bounds on continuous perfect-information optima; a coarse grid can be infeasible when the continuous problem is feasible.
@@ -326,9 +326,9 @@ python examples/commercial.py
 python examples/commercial.py --csv data/long/prices.csv --start 2022-02-01 --stop 2025-01-01
 ```
 
-The runner writes daily cash-flow tables, scenario summaries and assumptions.
-Summary metrics include cash on assumed CAPEX (period, not annualized), loss days,
-maximum cash drawdown and historical daily loss VaR/expected shortfall. Tail
+The runner writes daily economic-surplus tables, scenario summaries and assumptions.
+Summary metrics include economic surplus relative to assumed CAPEX (period, not annualized), loss days,
+maximum cumulative economic-surplus drawdown and historical daily loss VaR/expected shortfall. Tail
 estimates from the eight-day example are illustrative only. Default CAPEX
 (EUR 3 million), annual fixed OPEX (EUR 30,000), fee (EUR 1/MWh) and wear
 (EUR 5/MWh) are assumptions, not verified market tariffs or vendor quotations.
@@ -401,7 +401,7 @@ a global upper bound with endogenous ageing. The archive is not vintage data,
 and full auction clearing is assumed. The figures do not establish bankability.
 
 
-## Scope and next research steps
+## Scope and future extensions
 
 The original eight-day benchmark alone cannot establish robustness. The commercial extension adds a three-year replay, scenario fees and a pre-auction schedule, but does not model actual bid acceptance, imbalance settlement, network charges, liquidity, availability or market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
 
@@ -410,7 +410,7 @@ The original eight-day benchmark alone cannot establish robustness. The commerci
 3. Archive publication/revision vintages and implement market-specific bidding and settlement mechanics.
 4. Calibrate cycle/calendar aging and add degradation sensitivity studies.
 5. Add probabilistic forecasts and stochastic/robust control, with matched information and terminal treatment.
-6. Add memory profiling, solver-version reporting beyond SciPy, hash-locked supply-chain artifacts, and longer repeated timing runs.
+6. Extend the completed runtime and peak-memory benchmark to additional hardware, solver versions and implementations; add hash-locked supply-chain artifacts and retain benchmark outputs beyond workflow artifact expiry.
 
 ## Attribution and licensing
 
