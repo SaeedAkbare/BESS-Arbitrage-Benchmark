@@ -56,13 +56,13 @@ All indices are zero-based, matching the Python implementation.
 |---|---|
 | $T$ | Number of dispatch intervals in one optimization horizon |
 | $\mathcal{T}=\{0,\ldots,T-1\}$ | Dispatch intervals, indexed by $t$ |
-| $\mathcal{K}=\{0,\ldots,T\}$ | Energy boundaries, indexed by $t$ (or $k$ in DP) |
+| $\mathcal{K}=\{0,\ldots,T\}$ | Energy-state boundaries, indexed by $t$ in both solvers |
 | $S$ | Number of uniform DP base-grid points, with $S\geq2$ |
 | $j$ | Base-grid index, from 0 to $S-1$ |
 | $M$ | Number of distinct DP states after adding the endpoints |
-| $i,\ell$ | Current and successor DP grid indices, from 0 to $M-1$ |
+| $\mathcal{I}=\{0,\ldots,M-1\}$ | DP grid index set; $i$ is the current state index and $\ell$ the successor state index |
 
-Interval $t$ connects energy boundary $t$ to boundary $t+1$. Thus there are $T$ power decisions and $T+1$ energy states; no dispatch decision exists at $t=T$.
+Interval $t$ connects energy boundary $t$ to boundary $t+1$. Thus there are $T$ charging powers, $T$ discharging powers, $T$ MILP mode variables, and $T+1$ stored-energy values. The same time index $t$ is used throughout; its domain depends on the quantity. No dispatch decision exists at $t=T$.
 
 ### Parameters
 
@@ -84,10 +84,11 @@ The retention factor is $\rho_t=(1-\lambda)^{h_t}$, with duration expressed nume
 
 | Symbol | Definition | Domain |
 |---|---|---|
-| $c_t$ | Grid-side charging power, interval $t$ | Nonnegative continuous, MW |
-| $d_t$ | Grid-side discharging power, interval $t$ | Nonnegative continuous, MW |
+| $c_t$ | Grid-side charging power, $t\in\mathcal{T}$ | Nonnegative continuous, MW (derived from the selected transition in DP) |
+| $d_t$ | Grid-side discharging power, $t\in\mathcal{T}$ | Nonnegative continuous, MW (derived from the selected transition in DP) |
 | $e_t$ | Stored energy at boundary $t\in\mathcal{K}$ | Continuous in MILP; grid-valued in DP, MWh |
-| $z_t$ | MILP charging mode, interval $t$ | Binary |
+| $z_t$ | MILP charging mode, $t\in\mathcal{T}$; 1 permits charging, 0 permits discharging | Binary |
+| $i_t$ | Selected DP energy-state index, $t\in\mathcal{K}$ | Integer in $\mathcal{I}$ (determined by the DP policy) |
 
 ### Mixed-integer linear programming (MILP)
 
@@ -127,7 +128,7 @@ Construct the base grid and augment it with the prescribed endpoints:
 \cup\{E_{\mathrm{init}},E_{\mathrm{term}}\}.
 ```
 
-After sorting and removing duplicates, denote its elements by $g_i$, indexed by $\mathcal{I}=\{0,\ldots,M-1\}$, where $M=|\mathcal{G}|$. Define endpoint indices $i_{\mathrm{init}}$ and $i_{\mathrm{term}}$ uniquely by $g_{i_{\mathrm{init}}}=E_{\mathrm{init}}$ and $g_{i_{\mathrm{term}}}=E_{\mathrm{term}}$.
+After sorting and removing duplicates, denote its elements by $g_i$, indexed by $\mathcal{I}$, where $M=\lvert\mathcal{G}\rvert$. Define endpoint indices $i_{\mathrm{init}}$ and $i_{\mathrm{term}}$ uniquely by $g_{i_{\mathrm{init}}}=E_{\mathrm{init}}$ and $g_{i_{\mathrm{term}}}=E_{\mathrm{term}}$.
 
 At stage $t$, the state is current grid index $i$ (energy $g_i$); the decision is successor index $\ell$ (energy $g_{\ell}$). For each $t\in\mathcal{T}$ and $i,\ell\in\mathcal{I}$, define the implied flows:
 
@@ -139,7 +140,7 @@ d_{t,i,\ell}&=\frac{\eta_{\mathrm{d}}\max\{-\delta_{t,i,\ell},0\}}{h_t}.
 \end{aligned}
 ```
 
-The admissible successor indices and stage reward are
+For every $t\in\mathcal{T}$ and $i\in\mathcal{I}$, define the admissible successor set; the stage reward is defined for each candidate successor $\ell\in\mathcal{I}$:
 
 ```math
 \begin{aligned}
@@ -151,7 +152,7 @@ r_{t,i,\ell}&=\left[p_t(d_{t,i,\ell}-c_{t,i,\ell})
 \end{aligned}
 ```
 
-Let $V_{k,i}$ be the maximum remaining objective (EUR) at boundary $k\in\mathcal{K}$ and grid index $i\in\mathcal{I}$. The terminal condition is
+Let $V_{t,i}$ be the maximum remaining objective (EUR) at time boundary $t\in\mathcal{K}$ and grid index $i\in\mathcal{I}$. The terminal condition is
 
 ```math
 V_{T,i}=
@@ -170,7 +171,7 @@ V_{t,i}=\max_{\ell\in\mathcal{A}_t(i)}
 \qquad t=T-1,\ldots,0,\quad i\in\mathcal{I}.
 ```
 
-An empty admissible set has value $-\infty$. The optimal grid objective is $V_{0,i_{\mathrm{init}}}$. Recover the optimal path with $i_0=i_{\mathrm{init}}$ and
+A state with no feasible continuation to the prescribed terminal energy has value $-\infty$ (including an empty admissible set). If $V_{0,i_{\mathrm{init}}}$ is finite, it is the optimal grid objective; otherwise the grid problem is infeasible. Recover the optimal path with $i_0=i_{\mathrm{init}}$ and
 
 ```math
 \begin{aligned}
@@ -178,7 +179,7 @@ i_{t+1}&\in\operatorname*{arg\,max}_{\ell\in\mathcal{A}_t(i_t)}
 \{r_{t,i_t,\ell}+V_{t+1,\ell}\},\\
 c_t&=c_{t,i_t,i_{t+1}},\\
 d_t&=d_{t,i_t,i_{t+1}},\\
-e_k&=g_{i_k}\qquad (k\in\mathcal{K}).
+e_t&=g_{i_t}\qquad (t\in\mathcal{K}).
 \end{aligned}
 ```
 
@@ -186,7 +187,7 @@ The first three lines apply to every $t\in\mathcal{T}$. The code selects one max
 
 ### Application to the commercial replay
 
-Let $q$ index local delivery days and $T_q$ be the number of intervals on day $q$ (23, 24 or 25 for the historical hourly products). Define $\mathcal{T}_q=\{0,\ldots,T_q-1\}$ and $\mathcal{K}_q=\{0,\ldots,T_q\}$. Daily quantities carry both day and interval indices: forecast $p_{q,t}$, realized price $\pi_{q,t}$, duration $h_{q,t}$, dispatch $c_{q,t},d_{q,t}$ and boundary energy $e_{q,k}$. The daily solver uses $\kappa=f+w$, where $f$ is the trading fee and $w$ is the economic wear provision (EUR/MWh of grid-side throughput). Annual fixed OPEX is $F$ (EUR/year).
+Let $Q$ be the number of local delivery days, $\mathcal{Q}=\{0,\ldots,Q-1\}$ the delivery-day index set, and $q\in\mathcal{Q}$ a delivery-day index. Let $T_q$ be the number of intervals on day $q$ (23, 24 or 25 for the historical hourly products). Define $\mathcal{T}_q=\{0,\ldots,T_q-1\}$ and $\mathcal{K}_q=\{0,\ldots,T_q\}$. Daily quantities carry both day and interval indices: forecast $p_{q,t}$, realized price $\pi_{q,t}$, duration $h_{q,t}$, dispatch $c_{q,t},d_{q,t}$ (all for $t\in\mathcal{T}_q$), and boundary energy $e_{q,t}$ for $t\in\mathcal{K}_q$. The interval index $t$ counts chronological delivery intervals, not clock-hour labels, including on daylight-saving transition days. The daily solver uses $\kappa=f+w$, where $f$ is the trading fee and $w$ is the economic wear provision (EUR/MWh of grid-side throughput). Annual fixed OPEX is $F$ (EUR/year).
 
 The realized economic surplus for day $q$ is
 
@@ -196,9 +197,9 @@ B_q=\sum_{t\in\mathcal{T}_q}
 -\frac{F\sum_{t\in\mathcal{T}_q}h_{q,t}}{365.25\times24}.
 ```
 
-Let $Q$ be the number of delivery days. The reported period surplus is $\sum_{q=0}^{Q-1}B_q$. Fixed OPEX is independent of dispatch and therefore excluded from the solver objective.
+The reported period surplus is $\sum_{q=0}^{Q-1}B_q$. Fixed OPEX is independent of dispatch and therefore excluded from the solver objective.
 
-Let $E_{\mathrm{nom}}$ be nameplate capacity and $H_q$ be state of health at the start of day $q$. Available capacity is $E_{\max,q}=E_{\mathrm{nom}}H_q$. The daily energy boundary conditions are
+Let $E_{\mathrm{nom}}$ be nameplate capacity and $H_q$ be state of health at the start of day $q$. Available capacity is $E_{\max,q}=E_{\mathrm{nom}}H_q$ for $q\in\mathcal{Q}$. The health trajectory is indexed by $q=0,\ldots,Q$ so that $H_Q$ denotes the final state of health after the last delivery day. The daily energy boundary conditions are
 
 ```math
 \begin{aligned}
@@ -210,7 +211,7 @@ e_{q+1,0}&=e_{q,T_q}
 \end{aligned}
 ```
 
-The initial state of health is $H_0=1$. Capacity is updated between daily solves using the optional ageing model described below; stored MWh are carried without rescaling. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
+The initial state of health is $H_0=1$. Each daily MILP or DP uses the same single-horizon equations above with $T=T_q$, $E_{\max}=E_{\max,q}$, $E_{\mathrm{init}}=e_{q,0}$ and $E_{\mathrm{term}}=e_{q,T_q}$. Capacity is updated between daily solves using the optional ageing model described below; stored MWh are carried without rescaling. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
 
 Implementation: [DP and MILP solvers](src/bess/optimize.py), [physical replay](src/bess/model.py), and [commercial replay](src/bess/commercial.py).
 
