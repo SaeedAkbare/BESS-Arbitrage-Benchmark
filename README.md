@@ -48,6 +48,38 @@ See [full metrics](results/backtest.csv), [dispatch audits](results), [environme
 
 Read [model](docs/model.md), [data provenance](docs/data.md), and [backtest protocol](docs/backtest.md). Core functionality lives in `src/bess`; the executable example imports the package. CI runs offline correctness tests, lint, and the example.
 
+## Commercial extension (scenario-based)
+
+A separate pre-auction day-ahead replay commits the complete German local delivery-day
+schedule at the preceding local noon using only prices from delivery days before
+the bidding day. It supports 23/24/25-hour historical delivery days, assumes full
+clearing at archived prices, and applies explicit per-MWh trading fees and wear
+charges plus pro-rata fixed operating expenses. Compare rolling hourly medians,
+last-observation profiles, hold, and a separately identified perfect-foresight
+upper bound using DP and MILP.
+
+```sh
+python examples/commercial.py
+# For a longer hourly snapshot, supply its CSV and local date bounds:
+python examples/commercial.py --csv data/long/prices.csv --start 2022-02-01 --stop 2025-01-01
+```
+
+The runner writes daily cash-flow tables, scenario summaries and assumptions.
+Summary metrics include cash on assumed CAPEX (period, not annualized), loss days,
+maximum cash drawdown and historical daily loss VaR/expected shortfall. Tail
+estimates from the eight-day example are illustrative only. Default CAPEX
+(EUR 3 million), annual fixed OPEX (EUR 30,000), fee (EUR 1/MWh) and wear
+(EUR 5/MWh) are assumptions, not verified market tariffs or vendor quotations.
+Sensitivity scenarios also use zero and higher variable costs. Wear is a
+linear economic proxy, not a physical aging model or actual cash payment.
+No debt, tax, investment NPV, imbalance, partial fills, grid charges,
+intraday trading, capacity fade or historical price vintages are modeled.
+The daily terminal inventory constraint remains in force. The archived hourly
+product is not a representation of current quarter-hour trading.
+
+A longer historical evaluation is supported by the runner but must be
+downloaded, verified and executed separately; no multi-year results are claimed.
+
 ## Scope and next research steps
 
 This short period cannot establish robustness. The model excludes bids, auctions/gate closures, imbalance settlement, fees, network charges, liquidity, availability and market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
