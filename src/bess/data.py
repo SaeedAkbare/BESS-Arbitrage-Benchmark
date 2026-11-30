@@ -1,7 +1,10 @@
 import hashlib
 import json
 from datetime import datetime, timezone
+from email.utils import parsedate_to_datetime
 from pathlib import Path
+from time import sleep
+from urllib.error import HTTPError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
@@ -29,6 +32,33 @@ def validate_prices(frame):
     return df.reset_index(drop=True)
 
 
+def fetch_raw(url, attempts=5):
+    """Retry transient HTTP failures, honoring Retry-After within a bounded budget."""
+    for attempt in range(attempts):
+        try:
+            with urlopen(url, timeout=90) as response:
+                return response.read()
+        except HTTPError as exc:
+            if exc.code not in {429, 500, 502, 503, 504} or attempt == attempts - 1:
+                raise
+            delay = 30 * 2**attempt
+            retry = exc.headers.get("Retry-After") if exc.headers else None
+            if retry:
+                try:
+                    wait = float(retry)
+                except ValueError:
+                    try:
+                        wait = (parsedate_to_datetime(retry) - datetime.now(timezone.utc)).total_seconds()
+                    except (ValueError, TypeError):
+                        wait = 0
+                delay = max(delay, wait)
+            if delay > 600:
+                raise RuntimeError("Server requests a wait beyond retry budget; retry later") from exc
+            print(f"HTTP {exc.code}; retrying after {delay:.0f}s", flush=True)
+            sleep(delay)
+    raise RuntimeError("No download attempts configured")
+
+
 def download(directory, start="2024-03-24T00:00Z", end="2024-04-07T00:00Z"):
     """DE-LU hourly historical slice, UTC half-open range; no gap interpolation."""
     begin, stop = pd.Timestamp(start), pd.Timestamp(end)
@@ -36,8 +66,7 @@ def download(directory, start="2024-03-24T00:00Z", end="2024-04-07T00:00Z"):
         raise ValueError("Explicit timezone and increasing bounds required")
     url = "https://api.energy-charts.info/price?" + urlencode({
         "bzn": "DE-LU", "start": int(begin.timestamp()), "end": int(stop.timestamp())})
-    with urlopen(url, timeout=90) as response:
-        raw = response.read()
+    raw = fetch_raw(url)
     payload = json.loads(raw)
     license_info = payload["license_info"]
     if "CC BY 4.0" not in license_info:

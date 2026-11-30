@@ -2,7 +2,13 @@
 
 An installable Python research benchmark for battery arbitrage: physically feasible dynamic programming, binary MILP, independent dispatch validation, and chronological replay of real European electricity prices.
 
-The repository includes **336 downloaded DE-LU hourly day-ahead prices**, source/license metadata, an eight-day held-out evaluation, per-decision dispatch audits, and repeated accuracy/timing experiments. It is a small reproducible research baseline, not evidence of bankable trading returns.
+The repository combines a reproducible eight-day physical optimization benchmark with a **three-year commercial scenario evaluation (2022–2024; 1,096 delivery days)** using historical DE-LU day-ahead prices. It compares DP and MILP, pre-auction forecasts, transaction fees, economic wear provisions, capacity fade and financial downside risk. Results are simulated, not evidence of bankable trading returns.
+
+## Three-year commercial results at a glance
+
+![Three-year economic surplus by strategy, including the non-tradable daily oracle](docs/figures/strategy-surplus.svg)
+
+**€743,805** simulated economic surplus for median forecast + MILP in the base scenario; **88.19%** final modelled state of health. See [commercial methodology, assumptions and full results](#commercial-extension-scenario-based).
 
 ## Reproduce
 
@@ -48,11 +54,102 @@ See [full metrics](results/backtest.csv), [dispatch audits](results), [environme
 
 Read [model](docs/model.md), [data provenance](docs/data.md), and [backtest protocol](docs/backtest.md). Core functionality lives in `src/bess`; the executable example imports the package. CI runs offline correctness tests, lint, and the example.
 
+## Commercial extension (scenario-based)
+
+A separate pre-auction day-ahead replay commits the complete German local delivery-day
+schedule at the preceding local noon using only prices from delivery days before
+the bidding day. It supports 23/24/25-hour historical delivery days, assumes full
+clearing at archived prices, and applies explicit per-MWh trading fees and wear
+charges plus pro-rata fixed operating expenses. Compare rolling hourly medians,
+last-observation profiles, hold, and a separately identified perfect-foresight
+upper bound using DP and MILP.
+
+```sh
+python examples/commercial.py
+# For a longer hourly snapshot, supply its CSV and local date bounds:
+python examples/commercial.py --csv data/long/prices.csv --start 2022-02-01 --stop 2025-01-01
+```
+
+The runner writes daily cash-flow tables, scenario summaries and assumptions.
+Summary metrics include cash on assumed CAPEX (period, not annualized), loss days,
+maximum cash drawdown and historical daily loss VaR/expected shortfall. Tail
+estimates from the eight-day example are illustrative only. Default CAPEX
+(EUR 3 million), annual fixed OPEX (EUR 30,000), fee (EUR 1/MWh) and wear
+(EUR 5/MWh) are assumptions, not verified market tariffs or vendor quotations.
+Sensitivity scenarios also use zero and higher variable costs. Wear is a
+linear economic proxy, not a physical aging model or actual cash payment.
+No debt, tax, investment NPV, imbalance, partial fills, grid charges,
+intraday trading or historical price vintages are modeled in the short example.
+The daily terminal inventory constraint remains in force. The archived hourly
+product is not a representation of current quarter-hour trading.
+
+### Multi-year evaluation and ageing
+
+```sh
+python examples/multiyear.py --download
+```
+
+This fixed protocol evaluates local delivery dates 2022-01-01 through
+2024-12-31, with December 2021 warm-up and a 28-day rolling forecast
+window. Monthly downloads preserve raw responses and source metadata;
+the runner validates contiguous hourly coverage and records hashes.
+It produces daily and aggregate scenario tables. No tuning on evaluation
+outcomes is performed. Network errors and incomplete coverage fail explicitly.
+
+The optional ageing model reduces nameplate state of health by 1.5 percentage
+points per year plus 0.004 percentage points per nameplate equivalent full
+cycle in the base scenario. A higher-fade sensitivity and a no-fade control
+are included. These are illustrative parameters, not chemistry-specific
+estimates. Capacity updates between delivery days, carrying stored MWh
+rather than rescaling inventory. The model stops at its retirement threshold
+(70% SOH by default); replacement is not simulated. The daily oracle is
+clairvoyant within each day, not a global upper bound when ageing is endogenous.
+The wear charge remains a separate economic provision; it is not an actual
+cash payment. The model does not resolve temperature, depth-of-discharge
+effects, nonlinear ageing or cell-level physics.
+
+### Recorded multi-year results
+
+GitHub Actions [run 46515132412](https://github.com/SaeedAkbare/BESS-Arbitrage-Benchmark/actions/runs/46515132412)
+completed successfully, including lint, tests, both examples and the historical
+job. Results below are rounded from the recorded job output (source commit
+`04252b7edd23df4c816e4dd42406db352366c87f`). The run's
+[multi-year artifact](https://github.com/SaeedAkbare/BESS-Arbitrage-Benchmark/actions/runs/46515132412/artifacts/15425336857)
+contains the generated tables and downloaded snapshots; Actions artifacts expire.
+
+Evaluation: 1,096 local delivery days (2022–2024), 5 MW / 10 MWh nameplate.
+Base scenario: EUR 1/MWh fee, EUR 5/MWh wear provision, EUR 30,000/year
+fixed OPEX, EUR 3 million assumed CAPEX, and illustrative capacity fade.
+
+| Policy | Three-year economic surplus (EUR, rounded) | Final SOH | Loss days |
+|---|---:|---:|---:|
+| Hold | -109,350 | 95.47% | 1096 |
+| Last profile + MILP | 618,029 | 88.59% | 172 |
+| Median profile + MILP | 743,805 | 88.19% | 114 |
+| Median profile + DP | 741,550 | 88.18% | 113 |
+| Daily oracle + MILP | 972,065 | 88.59% | 19 |
+
+![Economic surplus across no-fade, base and higher-cost/higher-fade scenarios](docs/figures/cost-sensitivity.svg)
+
+![Final modelled battery state of health across the three scenarios](docs/figures/battery-health.svg)
+
+Figures use rounded values from the successful workflow linked above. They show aggregate results, not independently reconstructed daily trajectories.
+
+For median MILP, the no-fade scenario returned EUR 781,217 and the
+higher-cost/higher-fade scenario EUR 366,500. Base-case period surplus
+divided by assumed CAPEX is 24.79% (not annualized, not IRR).
+Maximum cumulative daily economic-surplus drawdown is approximately EUR 809.
+The wear provision is not an actual cash payment; these are scenario economics,
+not realized trading returns. The oracle is not an attainable policy or
+a global upper bound with endogenous ageing. The archive is not vintage data,
+and full auction clearing is assumed. The figures do not establish bankability.
+
+
 ## Scope and next research steps
 
-This short period cannot establish robustness. The model excludes bids, auctions/gate closures, imbalance settlement, fees, network charges, liquidity, availability and market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
+The original eight-day benchmark alone cannot establish robustness. The commercial extension adds a three-year replay, scenario fees and a pre-auction schedule, but does not model actual bid acceptance, imbalance settlement, network charges, liquidity, availability or market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
 
-1. Extend chronological evaluation across seasons and years, with a predeclared policy-selection protocol and uncertainty estimates.
+1. Extend the completed three-year evaluation to other markets and newer periods, with a predeclared policy-selection protocol and uncertainty estimates.
 2. Add interval-aware rolling policies and a verified 15-minute historical adapter; the optimization core already supports variable durations, while this importer/backtest deliberately accepts hourly data only.
 3. Archive publication/revision vintages and implement market-specific bidding and settlement mechanics.
 4. Calibrate cycle/calendar aging and add degradation sensitivity studies.
