@@ -84,15 +84,15 @@ Both solvers address the same deterministic finite-horizon battery arbitrage pro
 
 Maximize predicted arbitrage revenue minus variable throughput costs:
 
-$
+```math
 \max_{c,d,e,z}\quad
 \sum_{t\in\mathcal{T}}
 \left[p_t(d_t-c_t)-\kappa(c_t+d_t)\right]\Delta t_t
-$
+```
 
 subject to
 
-$
+```math
 \begin{aligned}
 e_{t+1}&=\rho_t e_t+\eta_c c_t\Delta t_t
 -\frac{d_t\Delta t_t}{\eta_d}
@@ -104,7 +104,7 @@ z_t&\in\{0,1\} &&\forall t\in\mathcal{T},\\
 e_0&=E^{\mathrm{init}},\\
 e_T&=E^{\mathrm{term}}.
 \end{aligned}
-$
+```
 
 Self-discharge applies to beginning-of-interval inventory. Binary mode constraints prohibit simultaneous charging and discharging while permitting idle operation. SciPy/HiGHS minimizes the negative of the stated objective.
 
@@ -112,48 +112,48 @@ Self-discharge applies to beginning-of-interval inventory. Binary mode constrain
 
 The state is stored energy $s$ at the beginning of a stage; the action is the choice of successor energy $s'$. Define the finite state grid as
 
-$
+```math
 \mathcal{G}=
 \left\{\frac{j E^{\max}}{S-1}:j=0,\ldots,S-1\right\}
 \cup\{E^{\mathrm{init}},E^{\mathrm{term}}\}.
-$
+```
 
 For a candidate transition $(s,s')\in\mathcal{G}^2$, define
 
-$
+```math
 \begin{aligned}
 \delta_t(s,s')&=s'-\rho_t s,\\
 c_t(s,s')&=\frac{\max\{\delta_t(s,s'),0\}}{\eta_c\Delta t_t},\\
 d_t(s,s')&=\frac{\eta_d\max\{-\delta_t(s,s'),0\}}{\Delta t_t}.
 \end{aligned}
-$
+```
 
 The admissible successor set and stage reward are
 
-$
+```math
 \begin{aligned}
 \mathcal{A}_t(s)&=\{s'\in\mathcal{G}:
 c_t(s,s')\le P^{\max},\ d_t(s,s')\le P^{\max}\},\\
 r_t(s,s')&=\left[p_t(d_t(s,s')-c_t(s,s'))
 -\kappa(c_t(s,s')+d_t(s,s'))\right]\Delta t_t.
 \end{aligned}
-$
+```
 
 Let $V_t(s)$ be the maximum remaining objective value (EUR) from stage $t$ at state $s$. The terminal condition and backward Bellman recursion are
 
-$
+```math
 V_T(s)=
 \begin{cases}
 0,&s=E^{\mathrm{term}},\\
 -\infty,&s\ne E^{\mathrm{term}},
 \end{cases}
-$
+```
 
-$
+```math
 V_t(s)=\max_{s'\in\mathcal{A}_t(s)}
 \{r_t(s,s')+V_{t+1}(s')\},
 \qquad t=T-1,\ldots,0.
-$
+```
 
 An empty admissible set has value $-\infty$. The optimal grid objective is $V_0(E^{\mathrm{init}})$; dispatch is recovered by following the maximizing successors from $E^{\mathrm{init}}$. The transition equations enforce mutual exclusion without a binary variable and exactly conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the continuous-state MILP optimum (up to numerical tolerance).
 
@@ -161,11 +161,11 @@ An empty admissible set has value $-\infty$. The optimal grid objective is $V_0(
 
 For each delivery day, the same optimization is solved with $\kappa=f+w$, where $f$ is the trading fee and $w$ is the economic wear provision (both EUR/MWh of grid-side throughput). With realized prices $\pi_t$ and annual fixed OPEX $F$ (EUR/year), the reported daily economic surplus is
 
-$
+```math
 B=\sum_{t\in\mathcal{T}}
 [\pi_t(d_t-c_t)-(f+w)(c_t+d_t)]\Delta t_t
 -\frac{F\sum_{t\in\mathcal{T}}\Delta t_t}{365.25\times24}.
-$
+```
 
 Fixed OPEX is independent of dispatch and is therefore excluded from the solver objective. Available capacity is updated between daily solves using the optional ageing model described below; the daily terminal target is half of that day's available capacity, while initial stored energy is carried from the previous day. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
 
