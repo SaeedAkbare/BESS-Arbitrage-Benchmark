@@ -98,41 +98,41 @@ All indices are zero-based, matching the Python implementation.
 
 | Symbol | Definition |
 |---|---|
-| `T` | Number of dispatch intervals in one optimization horizon |
-| `𝒯 = {0, …, T−1}` | Dispatch intervals, indexed by `t` |
-| `𝒦 = {0, …, T}` | Energy-state boundaries, indexed by `t` in both solvers |
-| `S` | Number of uniform DP base-grid points, with `S\geq2` |
-| `j` | Base-grid index, from 0 to `S-1` |
-| `M` | Number of distinct DP states after adding the endpoints |
-| `ℐ = {0, …, M−1}` | DP grid index set; `i` is the current state index and `ℓ` the successor state index |
+| T | Number of dispatch intervals in one optimization horizon |
+| 𝒯 = {0, …, T−1} | Dispatch intervals, indexed by t |
+| 𝒦 = {0, …, T} | Energy-state boundaries, indexed by t in both solvers |
+| S | Number of uniform DP base-grid points, with S ≥ 2 |
+| j | Base-grid index, from 0 to S−1 |
+| M | Number of distinct DP states after adding the endpoints |
+| ℐ = {0, …, M−1} | DP grid index set; i is the current state index and ℓ the successor state index |
 
-Interval `t` connects energy boundary `t` to boundary `t+1`. Thus there are `T` charging powers, `T` discharging powers, `T` MILP mode variables, and `T+1` stored-energy values. The same time index `t` is used throughout; its domain depends on the quantity. No dispatch decision exists at `t=T`.
+Interval t connects energy boundary t to boundary t+1. Thus there are T charging powers, T discharging powers, T MILP mode variables, and T+1 stored-energy values. The same time index t is used throughout; its domain depends on the quantity. No dispatch decision exists at t=T.
 
 ### Parameters
 
 | Symbol | Definition | Unit |
 |---|---|---|
-| `p_t` | Input price in interval `t` | EUR/MWh |
-| `h_t` | Positive duration of interval `t` | h |
-| `E_max` | Available battery capacity | MWh |
-| `P_max` | Symmetric charging/discharging power limit | MW |
-| `\eta_c,\eta_d` | Charging and discharging efficiencies in `(0,1]` | dimensionless |
-| `λ` | Fractional self-discharge per hour in `[0,1)` | dimensionless |
-| `\rho_t` | Interval energy retention factor | dimensionless |
-| `κ` | Nonnegative grid-side throughput cost | EUR/MWh |
-| `E_init,E_term` | Prescribed initial and terminal energy | MWh |
+| p<sub>t</sub> | Input price in interval t | EUR/MWh |
+| h<sub>t</sub> | Positive duration of interval t | h |
+| E<sub>max</sub> | Available battery capacity | MWh |
+| P<sub>max</sub> | Symmetric charging/discharging power limit | MW |
+| η<sub>c</sub>,η<sub>d</sub> | Charging and discharging efficiencies in (0,1] | dimensionless |
+| λ | Fractional self-discharge per hour in [0,1) | dimensionless |
+| ρ<sub>t</sub> | Interval energy retention factor | dimensionless |
+| κ | Nonnegative grid-side throughput cost | EUR/MWh |
+| E<sub>init</sub>,E<sub>term</sub> | Prescribed initial and terminal energy | MWh |
 
-The retention factor is `ρ_t = (1−λ)^h_t`, with duration expressed numerically in hours. All time-dependent input parameters are defined for `t ∈ 𝒯`.
+The retention factor is ρ<sub>t</sub> = (1−λ)<sup>h<sub>t</sub></sup>, with duration expressed numerically in hours. All time-dependent input parameters are defined for t ∈ 𝒯.
 
 ### Decision variables
 
 | Symbol | Definition | Domain |
 |---|---|---|
-| `c_t` | Grid-side charging power, `t ∈ 𝒯` | Nonnegative continuous, MW (derived from the selected transition in DP) |
-| `d_t` | Grid-side discharging power, `t ∈ 𝒯` | Nonnegative continuous, MW (derived from the selected transition in DP) |
-| `e_t` | Stored energy at boundary `t ∈ 𝒦` | Continuous in MILP; grid-valued in DP, MWh |
-| `z_t` | MILP charging mode, `t ∈ 𝒯`; 1 permits charging, 0 permits discharging | Binary |
-| `i_t` | Selected DP energy-state index, `t ∈ 𝒦` | Integer in `ℐ` (determined by the DP policy) |
+| c<sub>t</sub> | Grid-side charging power, t ∈ 𝒯 | Nonnegative continuous, MW (derived from the selected transition in DP) |
+| d<sub>t</sub> | Grid-side discharging power, t ∈ 𝒯 | Nonnegative continuous, MW (derived from the selected transition in DP) |
+| e<sub>t</sub> | Stored energy at boundary t ∈ 𝒦 | Continuous in MILP; grid-valued in DP, MWh |
+| z<sub>t</sub> | MILP charging mode, t ∈ 𝒯; 1 permits charging, 0 permits discharging | Binary |
+| i<sub>t</sub> | Selected DP energy-state index, t ∈ 𝒦 | Integer in ℐ (determined by the DP policy) |
 
 ### Mixed-integer linear programming (MILP)
 
@@ -160,7 +160,7 @@ e_T&=E_{\mathrm{term}}.
 \end{aligned}
 ```
 
-The energy bound uses the boundary set `𝒦`, including `t=T`; power and mode constraints use the dispatch set `𝒯`, ending at `t=T-1`. Self-discharge applies to beginning-of-interval inventory. Binary mode constraints prohibit simultaneous charging and discharging while permitting idle operation. SciPy/HiGHS minimizes the negative of the stated objective.
+The energy bound uses the boundary set 𝒦, including t=T; power and mode constraints use the dispatch set 𝒯, ending at t=T−1. Self-discharge applies to beginning-of-interval inventory. Binary mode constraints prohibit simultaneous charging and discharging while permitting idle operation. SciPy/HiGHS minimizes the negative of the stated objective.
 
 ### Dynamic programming (DP)
 
@@ -172,9 +172,9 @@ Construct the base grid and augment it with the prescribed endpoints:
 \cup\{E_{\mathrm{init}},E_{\mathrm{term}}\}.
 ```
 
-After sorting and removing duplicates, denote its elements by `g_i`, indexed by `ℐ`, where `M` is the number of distinct grid points. Define endpoint indices `i_init` and `i_term` uniquely by `g_(i_init) = E_init` and `g_(i_term) = E_term`.
+After sorting and removing duplicates, denote its elements by g<sub>i</sub>, indexed by ℐ, where M is the number of distinct grid points. Define endpoint indices i<sub>init</sub> and i<sub>term</sub> uniquely by g<sub>i<sub>init</sub></sub> = E<sub>init</sub> and g<sub>i<sub>term</sub></sub> = E<sub>term</sub>.
 
-At stage `t`, the state is current grid index `i` (energy `g_i`); the decision is successor index `ℓ` (energy `g_ℓ`). For each `t ∈ 𝒯` and `i,ℓ ∈ ℐ`, define the implied flows:
+At stage t, the state is current grid index i (energy g<sub>i</sub>); the decision is successor index ℓ (energy g<sub>ℓ</sub>). For each t ∈ 𝒯 and i,ℓ ∈ ℐ, define the implied flows:
 
 ```math
 \begin{aligned}
@@ -184,7 +184,7 @@ d_{t,i,\ell}&=\frac{\eta_{\mathrm{d}}\max\{-\delta_{t,i,\ell},0\}}{h_t}.
 \end{aligned}
 ```
 
-For every `t ∈ 𝒯` and `i ∈ ℐ`, define the admissible successor set; the stage reward is defined for each candidate successor `ℓ ∈ ℐ`:
+For every t ∈ 𝒯 and i ∈ ℐ, define the admissible successor set; the stage reward is defined for each candidate successor ℓ ∈ ℐ:
 
 ```math
 \begin{aligned}
@@ -196,7 +196,7 @@ r_{t,i,\ell}&=\left[p_t(d_{t,i,\ell}-c_{t,i,\ell})
 \end{aligned}
 ```
 
-Let `V_(t,i)` be the maximum remaining objective (EUR) at time boundary `t ∈ 𝒦` and grid index `i ∈ ℐ`. The terminal condition is
+Let V<sub>t,i</sub> be the maximum remaining objective (EUR) at time boundary t ∈ 𝒦 and grid index i ∈ ℐ. The terminal condition is
 
 ```math
 V_{T,i}=
@@ -215,7 +215,7 @@ V_{t,i}=\max_{\ell\in\mathcal{A}_t(i)}
 \qquad t=T-1,\ldots,0,\quad i\in\mathcal{I}.
 ```
 
-A state with no feasible continuation to the prescribed terminal energy has value `-∞` (including an empty admissible set). If `V_(0,i_init)` is finite, it is the optimal grid objective; otherwise the grid problem is infeasible. Recover the optimal path with `i_0 = i_init` and
+A state with no feasible continuation to the prescribed terminal energy has value −∞ (including an empty admissible set). If V<sub>0,i<sub>init</sub></sub> is finite, it is the optimal grid objective; otherwise the grid problem is infeasible. Recover the optimal path with i<sub>0</sub> = i<sub>init</sub> and
 
 ```math
 \begin{aligned}
@@ -227,11 +227,11 @@ e_t&=g_{i_t}\qquad (t\in\mathcal{K}).
 \end{aligned}
 ```
 
-The first four lines apply to every `t ∈ 𝒯`. The code selects one maximizing successor and allows a numerical power tolerance of `10^(-10)` MW. The transition equations enforce mutual exclusion without a binary variable and conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the MILP optimum, up to numerical tolerance.
+The first four lines apply to every t ∈ 𝒯. The code selects one maximizing successor and allows a numerical power tolerance of 10<sup>−10</sup> MW. The transition equations enforce mutual exclusion without a binary variable and conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the MILP optimum, up to numerical tolerance.
 
 ### Application to the commercial replay
 
-Let `Q` be the number of local delivery days, `𝒬 = {0, …, Q−1}` the delivery-day index set, and `q ∈ 𝒬` a delivery-day index. Let `T_q` be the number of intervals on day `q` (23, 24 or 25 for the historical hourly products). Define the day-specific dispatch and energy-boundary sets:
+Let Q be the number of local delivery days, 𝒬 = {0, …, Q−1} the delivery-day index set, and q ∈ 𝒬 a delivery-day index. Let T<sub>q</sub> be the number of intervals on day q (23, 24 or 25 for the historical hourly products). Define the day-specific dispatch and energy-boundary sets:
 
 ```math
 \begin{aligned}
@@ -240,9 +240,9 @@ Let `Q` be the number of local delivery days, `𝒬 = {0, …, Q−1}` the deliv
 \end{aligned}
 ```
 
- Daily quantities carry both day and interval indices: forecast `p_(q,t)`, realized price `\pi_(q,t)`, duration `h_(q,t)`, dispatch `c_(q,t),d_(q,t)` (all for `t ∈ 𝒯_q`), and boundary energy `e_(q,t)` for `t ∈ 𝒦_q`. The interval index `t` counts chronological delivery intervals, not clock-hour labels, including on daylight-saving transition days. The daily solver uses `κ=f+w`, where `f` is the trading fee and `w` is the economic wear provision (EUR/MWh of grid-side throughput). Annual fixed OPEX is `F` (EUR/year).
+ Daily quantities carry both day and interval indices: forecast p<sub>q,t</sub>, realized price π<sub>q,t</sub>, duration h<sub>q,t</sub>, dispatch c<sub>q,t</sub>,d<sub>q,t</sub> (all for t ∈ 𝒯<sub>q</sub>), and boundary energy e<sub>q,t</sub> for t ∈ 𝒦<sub>q</sub>. The interval index t counts chronological delivery intervals, not clock-hour labels, including on daylight-saving transition days. The daily solver uses κ=f+w, where f is the trading fee and w is the economic wear provision (EUR/MWh of grid-side throughput). Annual fixed OPEX is F (EUR/year).
 
-The realized economic surplus for day `q` is
+The realized economic surplus for day q is
 
 ```math
 B_q=\sum_{t\in\mathcal{T}_q}
@@ -250,9 +250,9 @@ B_q=\sum_{t\in\mathcal{T}_q}
 -\frac{F\sum_{t\in\mathcal{T}_q}h_{q,t}}{365.25\times24}.
 ```
 
-The reported period surplus is `B_0 + … + B_(Q−1)`. Fixed OPEX is independent of dispatch and therefore excluded from the solver objective.
+The reported period surplus is B<sub>0</sub> + … + B<sub>Q−1</sub>. Fixed OPEX is independent of dispatch and therefore excluded from the solver objective.
 
-Let `E_nom` be nameplate capacity and `H_q` be state of health at the start of day `q`. Available capacity is `E_(max,q)=E_nomH_q` for `q ∈ 𝒬`. The health trajectory is indexed by `q=0,…,Q` so that `H_Q` denotes the final state of health after the last delivery day. The daily energy boundary conditions are
+Let E<sub>nom</sub> be nameplate capacity and H<sub>q</sub> be state of health at the start of day q. Available capacity is E<sub>max,q</sub>=E<sub>nomH</sub><sub>q</sub> for q ∈ 𝒬. The health trajectory is indexed by q=0,…,Q so that H<sub>Q</sub> denotes the final state of health after the last delivery day. The daily energy boundary conditions are
 
 ```math
 \begin{aligned}
@@ -264,7 +264,7 @@ e_{q+1,0}&=e_{q,T_q}
 \end{aligned}
 ```
 
-The initial state of health is `H_0=1`. Each daily MILP or DP uses the same single-horizon equations above with `T=T_q`, `E_max=E_(max,q)`, `E_init=e_(q,0)` and `E_term=e_(q,T_q)`. Capacity is updated between daily solves using the optional ageing model described below; stored MWh are carried without rescaling. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
+The initial state of health is H<sub>0</sub>=1. Each daily MILP or DP uses the same single-horizon equations above with T=T<sub>q</sub>, E<sub>max</sub>=E<sub>max,q</sub>, E<sub>init</sub>=e<sub>q,0</sub> and E<sub>term</sub>=e<sub>q,T<sub>q</sub></sub>. Capacity is updated between daily solves using the optional ageing model described below; stored MWh are carried without rescaling. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
 
 Implementation: [DP and MILP solvers](src/bess/optimize.py), [physical replay](src/bess/model.py), and [commercial replay](src/bess/commercial.py).
 
