@@ -2,7 +2,7 @@ import numpy as np
 import pandas as pd
 import pytest
 
-from bess.commercial import Costs, day_ahead, risk_metrics
+from bess.commercial import Ageing, Costs, day_ahead, risk_metrics
 from bess.model import Battery
 
 
@@ -62,3 +62,23 @@ def test_reject_incomplete_day(prices):
         day_ahead(prices, "2024-04-05", "2024-04-06")
     with pytest.raises(ValueError):
         Costs(fee=-1)
+
+
+def test_ageing_carry(prices):
+    daily, summary = day_ahead(prices, "2024-03-30", "2024-04-02", ageing=Ageing())
+    assert (daily.soh_end < daily.soh_start).all()
+    np.testing.assert_allclose(daily.initial_energy_mwh.iloc[1:],
+                               daily.final_energy_mwh.iloc[:-1])
+    np.testing.assert_allclose(daily.capacity_mwh, 10 * daily.soh_start)
+    assert summary["final_soh"] == daily.soh_end.iloc[-1]
+
+
+def test_ageing_limit(prices):
+    with pytest.raises(ValueError, match="Ageing limit"):
+        day_ahead(prices, "2024-03-30", "2024-03-31",
+                  ageing=Ageing(calendar_per_year=1, minimum_soh=.999))
+
+
+def test_calendar_only():
+    assert Ageing(calendar_per_year=.02, fade_per_efc=0).next_soh(
+        1, 365.25 * 24, 100) == pytest.approx(.98)
