@@ -102,8 +102,36 @@ The wear charge remains a separate economic provision; it is not an actual
 cash payment. The model does not resolve temperature, depth-of-discharge
 effects, nonlinear ageing or cell-level physics.
 
-Multi-year results are not claimed until the workflow has completed and
-its artifacts have been checked.
+### Recorded multi-year results
+
+GitHub Actions [run 46515132412](https://github.com/SaeedAkbare/BESS-Arbitrage-Benchmark/actions/runs/46515132412)
+completed successfully, including lint, tests, both examples and the historical
+job. Results below are rounded from the recorded job output (source commit
+`04252b7edd23df4c816e4dd42406db352366c87f`). The run's
+[multi-year artifact](https://github.com/SaeedAkbare/BESS-Arbitrage-Benchmark/actions/runs/46515132412/artifacts/15425336857)
+contains the generated tables and downloaded snapshots; Actions artifacts expire.
+
+Evaluation: 1,096 local delivery days (2022–2024), 5 MW / 10 MWh nameplate.
+Base scenario: EUR 1/MWh fee, EUR 5/MWh wear provision, EUR 30,000/year
+fixed OPEX, EUR 3 million assumed CAPEX, and illustrative capacity fade.
+
+| Policy | Three-year economic surplus (EUR, rounded) | Final SOH | Loss days |
+|---|---:|---:|---:|
+| Hold | -109,350 | 95.47% | 1096 |
+| Last profile + MILP | 618,029 | 88.59% | 172 |
+| Median profile + MILP | 743,805 | 88.19% | 114 |
+| Median profile + DP | 741,550 | 88.18% | 113 |
+| Daily oracle + MILP | 972,065 | 88.59% | 19 |
+
+For median MILP, the no-fade scenario returned EUR 781,217 and the
+higher-cost/higher-fade scenario EUR 366,500. Base-case period surplus
+divided by assumed CAPEX is 24.79% (not annualized, not IRR).
+Maximum cumulative daily economic-surplus drawdown is approximately EUR 809.
+The wear provision is not an actual cash payment; these are scenario economics,
+not realized trading returns. The oracle is not an attainable policy or
+a global upper bound with endogenous ageing. The archive is not vintage data,
+and full auction clearing is assumed. The figures do not establish bankability.
+
 
 ## Scope and next research steps
 
