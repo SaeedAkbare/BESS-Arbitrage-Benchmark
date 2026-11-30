@@ -44,15 +44,24 @@ Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All re
 
 See [full metrics](results/backtest.csv), [dispatch audits](results), [environment and configuration](results/environment.json), and [accuracy/timing samples](results/grid_timing.csv). Timing is measured, not extrapolated: 3 repetitions at 10, 24 and 48 intervals for MILP and four DP grids. The 10-interval synthetic MILP net profit is €805.365829; DP error falls from €25.3160 at 21 states to €4.4355 at 161 states. These timings include an initial cold MILP call outside the recorded repetitions for the reference solution and are not process-cold measurements.
 
-## Key research questions
+## Five key questions this repository answers
 
-1. **How profitable could battery arbitrage be?** What economic surplus can a 5 MW / 10 MWh battery generate under historical German-Luxembourg day-ahead prices and assumed commercial costs?
-2. **How do DP and MILP compare?** What are the trade-offs in optimization accuracy, computation time and realized economic performance?
-3. **How much does forecast quality matter?** How do historical median and last-profile forecasts compare with a hold strategy and a daily perfect-foresight benchmark?
-4. **How sensitive are returns to costs and battery ageing?** How do trading fees, wear provisions, operating expenses and declining usable capacity affect scenario profitability and final battery health?
-5. **What financial downside risk does the strategy face?** What do loss days, maximum drawdown, daily Value at Risk (VaR) and Expected Shortfall (ES) reveal about the historical replay?
+1. **How profitable could battery arbitrage be?**  
+   Under the base-case assumptions, a 5 MW / 10 MWh battery using the median-price forecast and MILP generated EUR 743,805 in simulated economic surplus over 2022–2024 (24.79% of assumed CAPEX, not annualized or an IRR).
 
-These questions are evaluated within the documented simulation assumptions; the results do not establish executable trading returns or investment bankability.
+2. **How do DP and MILP compare?**  
+   Median-profile DP generated EUR 741,550 versus EUR 743,805 for MILP. In the 10-interval synthetic benchmark, refining the DP grid from 21 to 161 states reduced the optimization gap from EUR 25.32 to EUR 4.44; the repository also reports measured solver runtimes.
+
+3. **How much does forecast quality matter?**  
+   Median-profile MILP outperformed last-profile MILP (EUR 618,029) and the hold strategy (a loss of EUR 109,350). The non-tradable daily perfect-foresight comparator generated EUR 972,065; it is not a global upper bound with endogenous ageing.
+
+4. **How sensitive are returns to costs and battery ageing?**  
+   Median-profile MILP surplus fell from EUR 781,217 without capacity fade to EUR 743,805 in the base case and EUR 366,500 under combined higher-cost and higher-fade assumptions. Base-case final state of health was 88.19%.
+
+5. **What financial downside risk does the strategy face?**  
+   Base-case median-profile MILP recorded 114 loss days out of 1,096 and a maximum cumulative economic-surplus drawdown of approximately EUR 809. The evaluation also calculates historical daily loss VaR and Expected Shortfall.
+
+These are historical simulation results under documented scenario assumptions, not realized trading returns or evidence of investment bankability. See [recorded multi-year results](#recorded-multi-year-results) and [accuracy/timing samples](results/grid_timing.csv).
 
 ## Mathematical formulation
 
