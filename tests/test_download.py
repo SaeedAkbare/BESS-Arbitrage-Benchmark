@@ -37,3 +37,37 @@ def test_committed_real_snapshot():
     assert len(frame) == 336
     assert frame.timestamp.iloc[0] == pd.Timestamp("2024-03-24T00:00Z")
     assert (frame.price_eur_mwh < 0).any()
+
+
+def test_rate_limit_retry(monkeypatch):
+    from urllib.error import HTTPError
+
+    from bess.data import fetch_raw
+
+    calls = iter([HTTPError("https://example.com", 429, "limited", {"Retry-After": "45"}, None),
+                  io.BytesIO(b"ok")])
+    delays = []
+
+    def request(*args, **kwargs):
+        item = next(calls)
+        if isinstance(item, Exception):
+            raise item
+        return item
+
+    monkeypatch.setattr("bess.data.urlopen", request)
+    monkeypatch.setattr("bess.data.sleep", delays.append)
+    assert fetch_raw("https://example.com") == b"ok"
+    assert delays == [45]
+
+
+def test_retry_budget(monkeypatch):
+    from urllib.error import HTTPError
+
+    from bess.data import fetch_raw
+
+    def request(*args, **kwargs):
+        raise HTTPError("https://example.com", 429, "limited", {"Retry-After": "900"}, None)
+
+    monkeypatch.setattr("bess.data.urlopen", request)
+    with pytest.raises(RuntimeError, match="retry budget"):
+        fetch_raw("https://example.com")
