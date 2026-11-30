@@ -44,6 +44,133 @@ Seasonal MILP gross revenue was €5,992.86 and throughput cost €34.03. All re
 
 See [full metrics](results/backtest.csv), [dispatch audits](results), [environment and configuration](results/environment.json), and [accuracy/timing samples](results/grid_timing.csv). Timing is measured, not extrapolated: 3 repetitions at 10, 24 and 48 intervals for MILP and four DP grids. The 10-interval synthetic MILP net profit is €805.365829; DP error falls from €25.3160 at 21 states to €4.4355 at 161 states. These timings include an initial cold MILP call outside the recorded repetitions for the reference solution and are not process-cold measurements.
 
+## Mathematical formulation
+
+Both solvers address the same deterministic finite-horizon battery arbitrage problem, with prescribed initial and terminal stored energy. The input prices are forecasts except in the separately identified perfect-foresight comparator.
+
+### Sets and indices
+
+| Symbol | Definition |
+|---|---|
+| $T$ | Number of dispatch intervals |
+| $\mathcal{T}=\{0,\ldots,T-1\}$ | Dispatch intervals, indexed by $t$ |
+| $\mathcal{K}=\{0,\ldots,T\}$ | Energy-state boundaries, indexed by $k$ |
+| $S\geq2$ | Number of uniform DP base-grid points, indexed by $j=0,\ldots,S-1$ |
+
+### Parameters
+
+| Symbol | Definition | Unit |
+|---|---|---|
+| $p_t$ | Input electricity price at interval $t$ | EUR/MWh |
+| $\Delta t_t$ | Positive interval duration | h |
+| $E^{\max}$ | Available battery energy capacity | MWh |
+| $P^{\max}$ | Symmetric charging/discharging power limit | MW |
+| $\eta_c,\eta_d$ | Charging and discharging efficiencies, in $(0,1]$ | dimensionless |
+| $\lambda$ | Fractional self-discharge per hour, in $[0,1)$ | dimensionless |
+| $\rho_t=(1-\lambda)^{\Delta t_t}$ | Interval energy retention factor (duration expressed in hours) | dimensionless |
+| $\kappa$ | Nonnegative cost per unit of absolute grid-side throughput | EUR/MWh |
+| $E^{\mathrm{init}},E^{\mathrm{term}}$ | Prescribed initial and terminal stored energy | MWh |
+
+### Decision variables
+
+| Symbol | Definition | Domain |
+|---|---|---|
+| $c_t$ | Grid-side charging power | Nonnegative continuous, MW |
+| $d_t$ | Grid-side discharging power | Nonnegative continuous, MW |
+| $e_k$ | Stored energy at boundary $k$ | Continuous in MILP; discrete grid in DP, MWh |
+| $z_t$ | MILP operating mode: 1 permits charging, 0 permits discharging | Binary |
+
+### Mixed-integer linear programming (MILP)
+
+Maximize predicted arbitrage revenue minus variable throughput costs:
+
+$
+\max_{c,d,e,z}\quad
+\sum_{t\in\mathcal{T}}
+\left[p_t(d_t-c_t)-\kappa(c_t+d_t)\right]\Delta t_t
+$
+
+subject to
+
+$
+\begin{aligned}
+e_{t+1}&=\rho_t e_t+\eta_c c_t\Delta t_t
+-\frac{d_t\Delta t_t}{\eta_d}
+&&\forall t\in\mathcal{T},\\
+0\le e_k&\le E^{\max} &&\forall k\in\mathcal{K},\\
+0\le c_t&\le P^{\max}z_t &&\forall t\in\mathcal{T},\\
+0\le d_t&\le P^{\max}(1-z_t) &&\forall t\in\mathcal{T},\\
+z_t&\in\{0,1\} &&\forall t\in\mathcal{T},\\
+e_0&=E^{\mathrm{init}},\\
+e_T&=E^{\mathrm{term}}.
+\end{aligned}
+$
+
+Self-discharge applies to beginning-of-interval inventory. Binary mode constraints prohibit simultaneous charging and discharging while permitting idle operation. SciPy/HiGHS minimizes the negative of the stated objective.
+
+### Dynamic programming (DP)
+
+The state is stored energy $s$ at the beginning of a stage; the action is the choice of successor energy $s'$. Define the finite state grid as
+
+$
+\mathcal{G}=
+\left\{\frac{j E^{\max}}{S-1}:j=0,\ldots,S-1\right\}
+\cup\{E^{\mathrm{init}},E^{\mathrm{term}}\}.
+$
+
+For a candidate transition $(s,s')\in\mathcal{G}^2$, define
+
+$
+\begin{aligned}
+\delta_t(s,s')&=s'-\rho_t s,\\
+c_t(s,s')&=\frac{\max\{\delta_t(s,s'),0\}}{\eta_c\Delta t_t},\\
+d_t(s,s')&=\frac{\eta_d\max\{-\delta_t(s,s'),0\}}{\Delta t_t}.
+\end{aligned}
+$
+
+The admissible successor set and stage reward are
+
+$
+\begin{aligned}
+\mathcal{A}_t(s)&=\{s'\in\mathcal{G}:
+c_t(s,s')\le P^{\max},\ d_t(s,s')\le P^{\max}\},\\
+r_t(s,s')&=\left[p_t(d_t(s,s')-c_t(s,s'))
+-\kappa(c_t(s,s')+d_t(s,s'))\right]\Delta t_t.
+\end{aligned}
+$
+
+Let $V_t(s)$ be the maximum remaining objective value (EUR) from stage $t$ at state $s$. The terminal condition and backward Bellman recursion are
+
+$
+V_T(s)=
+\begin{cases}
+0,&s=E^{\mathrm{term}},\\
+-\infty,&s\ne E^{\mathrm{term}},
+\end{cases}
+$
+
+$
+V_t(s)=\max_{s'\in\mathcal{A}_t(s)}
+\{r_t(s,s')+V_{t+1}(s')\},
+\qquad t=T-1,\ldots,0.
+$
+
+An empty admissible set has value $-\infty$. The optimal grid objective is $V_0(E^{\mathrm{init}})$; dispatch is recovered by following the maximizing successors from $E^{\mathrm{init}}$. The transition equations enforce mutual exclusion without a binary variable and exactly conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the continuous-state MILP optimum (up to numerical tolerance).
+
+### Application to the commercial replay
+
+For each delivery day, the same optimization is solved with $\kappa=f+w$, where $f$ is the trading fee and $w$ is the economic wear provision (both EUR/MWh of grid-side throughput). With realized prices $\pi_t$ and annual fixed OPEX $F$ (EUR/year), the reported daily economic surplus is
+
+$
+B=\sum_{t\in\mathcal{T}}
+[\pi_t(d_t-c_t)-(f+w)(c_t+d_t)]\Delta t_t
+-\frac{F\sum_{t\in\mathcal{T}}\Delta t_t}{365.25\times24}.
+$
+
+Fixed OPEX is independent of dispatch and is therefore excluded from the solver objective. Available capacity is updated between daily solves using the optional ageing model described below; the daily terminal target is half of that day's available capacity, while initial stored energy is carried from the previous day. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
+
+Implementation: [DP and MILP solvers](src/bess/optimize.py), [physical replay](src/bess/model.py), and [commercial replay](src/bess/commercial.py).
+
 ## Research design
 
 - Charge/discharge powers are grid-side MW; state is MWh. Losses scale with interval duration, and charging/discharging are mutually exclusive.
