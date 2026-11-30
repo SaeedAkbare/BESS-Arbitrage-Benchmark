@@ -2,7 +2,13 @@
 
 An installable Python research benchmark for battery arbitrage: physically feasible dynamic programming, binary MILP, independent dispatch validation, and chronological replay of real European electricity prices.
 
-The repository includes **336 downloaded DE-LU hourly day-ahead prices**, source/license metadata, an eight-day held-out evaluation, per-decision dispatch audits, and repeated accuracy/timing experiments. It is a small reproducible research baseline, not evidence of bankable trading returns.
+The repository combines a reproducible eight-day physical optimization benchmark with a **three-year commercial scenario evaluation (2022–2024; 1,096 delivery days)** using historical DE-LU day-ahead prices. It compares DP and MILP, pre-auction forecasts, transaction fees, economic wear provisions, capacity fade and financial downside risk. Results are simulated, not evidence of bankable trading returns.
+
+## Three-year commercial results at a glance
+
+![Three-year economic surplus by strategy, including the non-tradable daily oracle](docs/figures/strategy-surplus.svg)
+
+**€743,805** simulated economic surplus for median forecast + MILP in the base scenario; **88.19%** final modelled state of health. See [commercial methodology, assumptions and full results](#commercial-extension-scenario-based).
 
 ## Reproduce
 
@@ -123,6 +129,12 @@ fixed OPEX, EUR 3 million assumed CAPEX, and illustrative capacity fade.
 | Median profile + DP | 741,550 | 88.18% | 113 |
 | Daily oracle + MILP | 972,065 | 88.59% | 19 |
 
+![Economic surplus across no-fade, base and higher-cost/higher-fade scenarios](docs/figures/cost-sensitivity.svg)
+
+![Final modelled battery state of health across the three scenarios](docs/figures/battery-health.svg)
+
+Figures use rounded values from the successful workflow linked above. They show aggregate results, not independently reconstructed daily trajectories.
+
 For median MILP, the no-fade scenario returned EUR 781,217 and the
 higher-cost/higher-fade scenario EUR 366,500. Base-case period surplus
 divided by assumed CAPEX is 24.79% (not annualized, not IRR).
@@ -135,9 +147,9 @@ and full auction clearing is assumed. The figures do not establish bankability.
 
 ## Scope and next research steps
 
-This short period cannot establish robustness. The model excludes bids, auctions/gate closures, imbalance settlement, fees, network charges, liquidity, availability and market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
+The original eight-day benchmark alone cannot establish robustness. The commercial extension adds a three-year replay, scenario fees and a pre-auction schedule, but does not model actual bid acceptance, imbalance settlement, network charges, liquidity, availability or market impact. A historical day-ahead-price replay is not an executable market strategy. The throughput cost is an illustrative linear wear proxy, not a calibrated lifetime model.
 
-1. Extend chronological evaluation across seasons and years, with a predeclared policy-selection protocol and uncertainty estimates.
+1. Extend the completed three-year evaluation to other markets and newer periods, with a predeclared policy-selection protocol and uncertainty estimates.
 2. Add interval-aware rolling policies and a verified 15-minute historical adapter; the optimization core already supports variable durations, while this importer/backtest deliberately accepts hourly data only.
 3. Archive publication/revision vintages and implement market-specific bidding and settlement mechanics.
 4. Calibrate cycle/calendar aging and add degradation sensitivity studies.
