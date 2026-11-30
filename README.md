@@ -4,12 +4,6 @@ An installable Python computational optimization benchmark for battery arbitrage
 
 The repository combines a reproducible eight-day physical optimization benchmark with a **three-year commercial scenario evaluation (2022–2024; 1,096 delivery days)** using historical DE-LU day-ahead prices. It compares DP and MILP, pre-auction forecasts, transaction fees, economic wear provisions, capacity fade and financial downside risk. Results are simulated, not evidence of bankable trading returns.
 
-## Three-year commercial results at a glance
-
-![Three-year economic surplus by strategy, including the non-tradable daily oracle](docs/figures/strategy-surplus.svg)
-
-**€743,805** simulated economic surplus for median forecast + MILP in the base scenario; **88.19%** final modelled state of health. See [commercial methodology, assumptions and full results](#commercial-extension-scenario-based).
-
 ## Reproduce
 
 Python 3.12 is the recorded environment. From this repository:
@@ -99,7 +93,13 @@ For the volatile seven-day case, DP with 81 states takes 54.03 ms versus 144.77 
 
 Runtimes are wall-clock measurements including the solver's internal physical validation, with 20 repetitions per configuration. P95 is an empirical percentile, not a latency guarantee. Peak RSS includes Python, native libraries and warm-up, not isolated solver allocations. These results concern one implementation of each solver on one runner, one battery and one synthetic realization per regime; they do not establish production latency or universal solver superiority. The three-year historical commercial replay is a separate experiment.
 
-Reproduce on Linux with `python examples/extended_benchmark.py`. Full summary, individual timing samples and environment metadata are available in the linked workflow artifact (subject to retention).
+Reproduce on Linux with `python examples/extended_benchmark.py`. The [complete recorded summary](results/extended_benchmark/summary.csv) is retained in the repository. Individual timing samples and environment metadata are in the linked workflow artifact (subject to retention).
+
+## Three-year commercial results at a glance
+
+![Three-year economic surplus by strategy, including the non-tradable daily oracle](docs/figures/strategy-surplus.svg)
+
+**€743,805** simulated economic surplus for median forecast + MILP in the base scenario; **88.19%** final modelled state of health. See [commercial methodology, assumptions and full results](#commercial-extension-scenario-based).
 
 ## Five key questions this repository answers
 
@@ -326,7 +326,7 @@ python examples/commercial.py
 python examples/commercial.py --csv data/long/prices.csv --start 2022-02-01 --stop 2025-01-01
 ```
 
-The runner writes daily economic-surplus tables, scenario summaries and assumptions.
+The runner writes daily economic-surplus tables, scenario summaries and assumptions. Current output fields are `economic_surplus_eur`, `total_surplus_eur` and `period_surplus_on_capex`; these replace the former cash-labelled fields in older artifacts.
 Summary metrics include economic surplus relative to assumed CAPEX (period, not annualized), loss days,
 maximum cumulative economic-surplus drawdown and historical daily loss VaR/expected shortfall. Tail
 estimates from the eight-day example are illustrative only. Default CAPEX
@@ -410,7 +410,7 @@ The original eight-day benchmark alone cannot establish robustness. The commerci
 3. Archive publication/revision vintages and implement market-specific bidding and settlement mechanics.
 4. Calibrate cycle/calendar aging and add degradation sensitivity studies.
 5. Add probabilistic forecasts and stochastic/robust control, with matched information and terminal treatment.
-6. Extend the completed runtime and peak-memory benchmark to additional hardware, solver versions and implementations; add hash-locked supply-chain artifacts and retain benchmark outputs beyond workflow artifact expiry.
+6. Extend the completed runtime and peak-memory benchmark to additional hardware, solver versions and implementations; add hash-locked supply-chain artifacts.
 
 ## Attribution and licensing
 

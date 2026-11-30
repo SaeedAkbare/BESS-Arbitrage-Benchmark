@@ -15,7 +15,7 @@ def prices():
 
 def test_risk():
     result = risk_metrics([10, -5, -8, 2])
-    assert result["total_cash_eur"] == -1
+    assert result["total_surplus_eur"] == -1
     assert result["drawdown_eur"] == 13
     assert result["es95_eur"] == 8
     assert result["loss_days"] == 2
@@ -29,9 +29,9 @@ def test_costs_and_dst(prices):
     throughput = daily.charge_mwh + daily.discharge_mwh
     np.testing.assert_allclose(daily.fee_eur, 2*throughput)
     np.testing.assert_allclose(daily.wear_eur, 4*throughput)
-    np.testing.assert_allclose(daily.cash_eur,
+    np.testing.assert_allclose(daily.economic_surplus_eur,
                                daily.gross_eur - daily.fee_eur - daily.wear_eur - daily.fixed_opex_eur)
-    assert summary["period_cash_on_capex"] == pytest.approx(daily.cash_eur.sum()/costs.capex)
+    assert summary["period_surplus_on_capex"] == pytest.approx(daily.economic_surplus_eur.sum()/costs.capex)
 
 
 @pytest.mark.parametrize("method", ["milp", "dp"])
@@ -53,7 +53,7 @@ def test_oracle_and_hold(prices):
     normal, _ = day_ahead(prices, *args, battery=battery)
     oracle, _ = day_ahead(prices, *args, battery=battery, policy="oracle")
     hold, _ = day_ahead(prices, *args, battery=battery, policy="hold")
-    assert (oracle.cash_eur >= normal.cash_eur - 1e-6).all()
+    assert (oracle.economic_surplus_eur >= normal.economic_surplus_eur - 1e-6).all()
     assert (hold.discharge_mwh == 0).all()
 
 

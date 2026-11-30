@@ -49,7 +49,7 @@ def worker(n, regime, states, repeats):
         except ValueError as exc:
             row = dict(status="failed", objective=None, wall_ms=None,
                        solver_gap=None, error=str(exc))
-        if repeat >= 0:
+        if repeat >= 0 or row["status"] == "failed":
             rows.append(dict(intervals=n, regime=regime, states=states,
                              repeat=repeat, **row))
         if row["status"] == "failed":
@@ -98,7 +98,8 @@ def main():
                     error = "; ".join(r["error"] for r in data["rows"] if r["error"])
                 rows = data["rows"]
                 raw.extend(rows)
-                valid = [r for r in rows if r["objective"] is not None]
+                valid = [r for r in rows if r["objective"] is not None and
+                         r["status"] in {"optimal", "grid_optimal"}]
                 complete = len(valid) == args.repeats
                 values = [r["objective"] for r in valid]
                 times = [r["wall_ms"] for r in valid]
@@ -126,6 +127,8 @@ def main():
              repeats=args.repeats, duration_hours=0.25, seed=2026,
              thread_environment={k: env[k] for k in ("OMP_NUM_THREADS",
                  "OPENBLAS_NUM_THREADS", "MKL_NUM_THREADS")}), indent=2))
+    if any(r["completed"] != r["requested"] or r["error"] for r in summary):
+        raise SystemExit("Extended benchmark incomplete; inspect summary.csv and raw.csv")
 
 
 if __name__ == "__main__":

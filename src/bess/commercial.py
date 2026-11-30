@@ -38,14 +38,14 @@ class Ageing:
         return soh - self.calendar_per_year * hours / (365.25 * 24) - self.fade_per_efc * efc
 
 
-def risk_metrics(cash):
-    x = np.asarray(cash, dtype=float)
+def risk_metrics(surplus):
+    x = np.asarray(surplus, dtype=float)
     if x.ndim != 1 or not len(x) or not np.isfinite(x).all():
-        raise ValueError("Finite daily cash flows required")
+        raise ValueError("Finite daily economic surplus values required")
     equity = np.r_[0., np.cumsum(x)]
     losses = -x
     n = max(1, int(np.ceil(.05 * len(x))))
-    return dict(total_cash_eur=float(x.sum()),
+    return dict(total_surplus_eur=float(x.sum()),
                 drawdown_eur=float(np.max(np.maximum.accumulate(equity) - equity)),
                 loss_days=int((x < 0).sum()),
                 var95_eur=float(np.quantile(losses, .95)),
@@ -107,7 +107,7 @@ def day_ahead(frame, start_day, stop_day, battery=Battery(), costs=Costs(),
         throughput = float(np.sum((c+d)*hours))
         fee, wear = throughput*costs.fee, throughput*costs.wear
         fixed = costs.annual_opex*hours.sum()/(365.25*24)
-        cash = metrics["revenue_eur"] - fee - wear - fixed
+        surplus = metrics["revenue_eur"] - fee - wear - fixed
         # Fade is applied between days; stored MWh are carried, never rescaled.
         efc = metrics["equivalent_full_cycles"] * soh  # reference nameplate capacity
         next_soh = soh if ageing is None else ageing.next_soh(soh, hours.sum(), efc)
@@ -118,12 +118,12 @@ def day_ahead(frame, start_day, stop_day, battery=Battery(), costs=Costs(),
                          nameplate_efc=efc, day=day.date().isoformat(), cutoff=cutoff.isoformat(),
                          policy=policy, method=method, hours=len(hours),
                          gross_eur=metrics["revenue_eur"], fee_eur=fee, wear_eur=wear,
-                         fixed_opex_eur=fixed, cash_eur=cash,
+                         fixed_opex_eur=fixed, economic_surplus_eur=surplus,
                          charge_mwh=float(np.sum(c*hours)), discharge_mwh=float(np.sum(d*hours)),
                          equivalent_full_cycles=metrics["equivalent_full_cycles"]))
         soh, energy = next_soh, target
     daily = pd.DataFrame(rows)
-    summary = risk_metrics(daily.cash_eur)
+    summary = risk_metrics(daily.economic_surplus_eur)
     summary.update(days=len(daily), policy=policy, method=method, final_soh=soh,
-                   period_cash_on_capex=summary["total_cash_eur"]/costs.capex)
+                   period_surplus_on_capex=summary["total_surplus_eur"]/costs.capex)
     return daily, summary

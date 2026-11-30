@@ -4,6 +4,8 @@ on:
   pull_request:
     paths:
       - examples/extended_benchmark.py
+      - src/bess/**
+      - requirements-lock.txt
       - .github/workflows/extended-benchmark.yml
 permissions:
   contents: read
@@ -24,4 +26,6 @@ jobs:
         if: always()
         with:
           name: extended-solver-benchmark
-          path: results/extended_benchmark/
+          path: |
+            results/extended_benchmark/
+            /tmp/benchmark-smoke/

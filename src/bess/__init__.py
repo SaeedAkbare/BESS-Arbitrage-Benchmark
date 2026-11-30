@@ -1,4 +1,4 @@
-"""Battery arbitrage research benchmark."""
+"""Battery arbitrage optimization benchmark."""
 from .model import Battery, Result, replay
 from .optimize import solve_dp, solve_milp
 

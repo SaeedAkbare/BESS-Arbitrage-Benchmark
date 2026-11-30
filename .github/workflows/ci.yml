@@ -19,7 +19,7 @@ jobs:
       - run: python examples/dispatch.py
       - run: python examples/commercial.py
   historical:
-    if: github.ref == 'refs/heads/commercial-realism' || github.head_ref == 'commercial-realism'
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'push' && github.ref == 'refs/heads/main')
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:

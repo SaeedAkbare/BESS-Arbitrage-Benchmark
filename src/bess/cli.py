@@ -5,7 +5,7 @@ from .experiments import evaluate, study
 
 
 def main():
-    parser = argparse.ArgumentParser(description="Reproducible battery research benchmark")
+    parser = argparse.ArgumentParser(description="Reproducible battery arbitrage optimization benchmark")
     commands = parser.add_subparsers(dest="command", required=True)
     fetch = commands.add_parser("download")
     fetch.add_argument("--output", default="data/historical")
