@@ -4,3 +4,18 @@ __pycache__/
 .pytest_cache/
 .ruff_cache/
 data/private/
+
+# Local configuration and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+.git-credentials
+.netrc
+credentials.json
+secrets.json
+id_rsa
+id_ed25519
