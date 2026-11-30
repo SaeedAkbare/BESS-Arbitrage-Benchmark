@@ -50,59 +50,68 @@ Both solvers address the same deterministic finite-horizon battery arbitrage pro
 
 ### Sets and indices
 
+All indices are zero-based, matching the Python implementation.
+
 | Symbol | Definition |
 |---|---|
-| $T$ | Number of dispatch intervals |
+| $T$ | Number of dispatch intervals in one optimization horizon |
 | $\mathcal{T}=\{0,\ldots,T-1\}$ | Dispatch intervals, indexed by $t$ |
-| $\mathcal{K}=\{0,\ldots,T\}$ | Energy-state boundaries, indexed by $k$ |
-| $S\geq2$ | Number of uniform DP base-grid points, indexed by $j=0,\ldots,S-1$ |
+| $\mathcal{K}=\{0,\ldots,T\}$ | Energy boundaries, indexed by $k$ |
+| $S$ | Number of uniform DP base-grid points, with $S\geq2$ |
+| $j$ | Base-grid index, from 0 to $S-1$ |
+| $M$ | Number of distinct DP states after adding the endpoints |
+| $i,\ell$ | Current and successor DP grid indices, from 0 to $M-1$ |
+
+Interval $t$ connects energy boundary $k=t$ to boundary $k=t+1$. Thus there are $T$ power decisions and $T+1$ energy states; no dispatch decision exists at $t=T$.
 
 ### Parameters
 
 | Symbol | Definition | Unit |
 |---|---|---|
-| $p_t$ | Input electricity price at interval $t$ | EUR/MWh |
-| $\Delta t_t$ | Positive interval duration | h |
-| $E^{\max}$ | Available battery energy capacity | MWh |
-| $P^{\max}$ | Symmetric charging/discharging power limit | MW |
-| $\eta_c,\eta_d$ | Charging and discharging efficiencies, in $(0,1]$ | dimensionless |
-| $\lambda$ | Fractional self-discharge per hour, in $[0,1)$ | dimensionless |
-| $\rho_t=(1-\lambda)^{\Delta t_t}$ | Interval energy retention factor (duration expressed in hours) | dimensionless |
-| $\kappa$ | Nonnegative cost per unit of absolute grid-side throughput | EUR/MWh |
-| $E^{\mathrm{init}},E^{\mathrm{term}}$ | Prescribed initial and terminal stored energy | MWh |
+| $p_t$ | Input price in interval $t$ | EUR/MWh |
+| $h_t$ | Positive duration of interval $t$ | h |
+| $E_{\max}$ | Available battery capacity | MWh |
+| $P_{\max}$ | Symmetric charging/discharging power limit | MW |
+| $\eta_{\mathrm{c}},\eta_{\mathrm{d}}$ | Charging and discharging efficiencies in $(0,1]$ | dimensionless |
+| $\lambda$ | Fractional self-discharge per hour in $[0,1)$ | dimensionless |
+| $\rho_t$ | Interval energy retention factor | dimensionless |
+| $\kappa$ | Nonnegative grid-side throughput cost | EUR/MWh |
+| $E_{\mathrm{init}},E_{\mathrm{term}}$ | Prescribed initial and terminal energy | MWh |
+
+The retention factor is $\rho_t=(1-\lambda)^{h_t}$, with duration expressed numerically in hours. All time-dependent input parameters are defined for $t\in\mathcal{T}$.
 
 ### Decision variables
 
 | Symbol | Definition | Domain |
 |---|---|---|
-| $c_t$ | Grid-side charging power | Nonnegative continuous, MW |
-| $d_t$ | Grid-side discharging power | Nonnegative continuous, MW |
-| $e_k$ | Stored energy at boundary $k$ | Continuous in MILP; discrete grid in DP, MWh |
-| $z_t$ | MILP operating mode: 1 permits charging, 0 permits discharging | Binary |
+| $c_t$ | Grid-side charging power, interval $t$ | Nonnegative continuous, MW |
+| $d_t$ | Grid-side discharging power, interval $t$ | Nonnegative continuous, MW |
+| $e_k$ | Stored energy at boundary $k$ | Continuous in MILP; grid-valued in DP, MWh |
+| $z_t$ | MILP charging mode, interval $t$ | Binary |
 
 ### Mixed-integer linear programming (MILP)
 
 Maximize predicted arbitrage revenue minus variable throughput costs:
 
 ```math
-\max_{c,d,e,z}\quad
-\sum_{t\in\mathcal{T}}
-\left[p_t(d_t-c_t)-\kappa(c_t+d_t)\right]\Delta t_t
+\max_{\boldsymbol{c},\boldsymbol{d},\boldsymbol{e},\boldsymbol{z}}
+\quad \sum_{t=0}^{T-1}
+\left[p_t(d_t-c_t)-\kappa(c_t+d_t)\right]h_t
 ```
 
 subject to
 
 ```math
 \begin{aligned}
-e_{t+1}&=\rho_t e_t+\eta_c c_t\Delta t_t
--\frac{d_t\Delta t_t}{\eta_d}
+e_{t+1}&=\rho_t e_t+\eta_{\mathrm{c}}c_t h_t
+-\frac{d_t h_t}{\eta_{\mathrm{d}}}
 &&\forall t\in\mathcal{T},\\
-0\le e_k&\le E^{\max} &&\forall k\in\mathcal{K},\\
-0\le c_t&\le P^{\max}z_t &&\forall t\in\mathcal{T},\\
-0\le d_t&\le P^{\max}(1-z_t) &&\forall t\in\mathcal{T},\\
+0\le e_k&\le E_{\max} &&\forall k\in\mathcal{K},\\
+0\le c_t&\le P_{\max}z_t &&\forall t\in\mathcal{T},\\
+0\le d_t&\le P_{\max}(1-z_t) &&\forall t\in\mathcal{T},\\
 z_t&\in\{0,1\} &&\forall t\in\mathcal{T},\\
-e_0&=E^{\mathrm{init}},\\
-e_T&=E^{\mathrm{term}}.
+e_0&=E_{\mathrm{init}},\\
+e_T&=E_{\mathrm{term}}.
 \end{aligned}
 ```
 
@@ -110,64 +119,98 @@ Self-discharge applies to beginning-of-interval inventory. Binary mode constrain
 
 ### Dynamic programming (DP)
 
-The state is stored energy $s$ at the beginning of a stage; the action is the choice of successor energy $s'$. Define the finite state grid as
+Construct the base grid and augment it with the prescribed endpoints:
 
 ```math
 \mathcal{G}=
-\left\{\frac{j E^{\max}}{S-1}:j=0,\ldots,S-1\right\}
-\cup\{E^{\mathrm{init}},E^{\mathrm{term}}\}.
+\left\{\frac{j E_{\max}}{S-1}:j=0,\ldots,S-1\right\}
+\cup\{E_{\mathrm{init}},E_{\mathrm{term}}\}.
 ```
 
-For a candidate transition $(s,s')\in\mathcal{G}^2$, define
+After sorting and removing duplicates, denote its elements by $g_i$, indexed by $\mathcal{I}=\{0,\ldots,M-1\}$, where $M=|\mathcal{G}|$. Define endpoint indices $i_{\mathrm{init}}$ and $i_{\mathrm{term}}$ uniquely by $g_{i_{\mathrm{init}}}=E_{\mathrm{init}}$ and $g_{i_{\mathrm{term}}}=E_{\mathrm{term}}$.
+
+At stage $t$, the state is current grid index $i$ (energy $g_i$); the decision is successor index $\ell$ (energy $g_{\ell}$). For each $t\in\mathcal{T}$ and $i,\ell\in\mathcal{I}$, define the implied flows:
 
 ```math
 \begin{aligned}
-\delta_t(s,s')&=s'-\rho_t s,\\
-c_t(s,s')&=\frac{\max\{\delta_t(s,s'),0\}}{\eta_c\Delta t_t},\\
-d_t(s,s')&=\frac{\eta_d\max\{-\delta_t(s,s'),0\}}{\Delta t_t}.
+\delta_{t,i,\ell}&=g_{\ell}-\rho_t g_i,\\
+c_{t,i,\ell}&=\frac{\max\{\delta_{t,i,\ell},0\}}{\eta_{\mathrm{c}}h_t},\\
+d_{t,i,\ell}&=\frac{\eta_{\mathrm{d}}\max\{-\delta_{t,i,\ell},0\}}{h_t}.
 \end{aligned}
 ```
 
-The admissible successor set and stage reward are
+The admissible successor indices and stage reward are
 
 ```math
 \begin{aligned}
-\mathcal{A}_t(s)&=\{s'\in\mathcal{G}:
-c_t(s,s')\le P^{\max},\ d_t(s,s')\le P^{\max}\},\\
-r_t(s,s')&=\left[p_t(d_t(s,s')-c_t(s,s'))
--\kappa(c_t(s,s')+d_t(s,s'))\right]\Delta t_t.
+\mathcal{A}_t(i)&=\{\ell\in\mathcal{I}:
+c_{t,i,\ell}\le P_{\max},\
+d_{t,i,\ell}\le P_{\max}\},\\
+r_{t,i,\ell}&=\left[p_t(d_{t,i,\ell}-c_{t,i,\ell})
+-\kappa(c_{t,i,\ell}+d_{t,i,\ell})\right]h_t.
 \end{aligned}
 ```
 
-Let $V_t(s)$ be the maximum remaining objective value (EUR) from stage $t$ at state $s$. The terminal condition and backward Bellman recursion are
+Let $V_{k,i}$ be the maximum remaining objective (EUR) at boundary $k\in\mathcal{K}$ and grid index $i\in\mathcal{I}$. The terminal condition is
 
 ```math
-V_T(s)=
+V_{T,i}=
 \begin{cases}
-0,&s=E^{\mathrm{term}},\\
--\infty,&s\ne E^{\mathrm{term}},
+0,&i=i_{\mathrm{term}},\\
+-\infty,&i\ne i_{\mathrm{term}},
 \end{cases}
+\qquad \forall i\in\mathcal{I}.
 ```
+
+The backward Bellman recursion is
 
 ```math
-V_t(s)=\max_{s'\in\mathcal{A}_t(s)}
-\{r_t(s,s')+V_{t+1}(s')\},
-\qquad t=T-1,\ldots,0.
+V_{t,i}=\max_{\ell\in\mathcal{A}_t(i)}
+\{r_{t,i,\ell}+V_{t+1,\ell}\},
+\qquad t=T-1,\ldots,0,\quad i\in\mathcal{I}.
 ```
 
-An empty admissible set has value $-\infty$. The optimal grid objective is $V_0(E^{\mathrm{init}})$; dispatch is recovered by following the maximizing successors from $E^{\mathrm{init}}$. The transition equations enforce mutual exclusion without a binary variable and exactly conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the continuous-state MILP optimum (up to numerical tolerance).
+An empty admissible set has value $-\infty$. The optimal grid objective is $V_{0,i_{\mathrm{init}}}$. Recover the optimal path with $i_0=i_{\mathrm{init}}$ and
+
+```math
+\begin{aligned}
+i_{t+1}&\in\operatorname*{arg\,max}_{\ell\in\mathcal{A}_t(i_t)}
+\{r_{t,i_t,\ell}+V_{t+1,\ell}\},\\
+c_t&=c_{t,i_t,i_{t+1}},\\
+d_t&=d_{t,i_t,i_{t+1}},\\
+e_k&=g_{i_k}\qquad (k\in\mathcal{K}).
+\end{aligned}
+```
+
+The first three lines apply to every $t\in\mathcal{T}$. The code selects one maximizing successor and allows a numerical power tolerance of $10^{-10}$ MW. The transition equations enforce mutual exclusion without a binary variable and conserve modeled energy without rounding the successor. DP is optimal on its finite grid, not necessarily on the continuous feasible set. With identical inputs and feasible grid paths, its objective is no greater than the MILP optimum, up to numerical tolerance.
 
 ### Application to the commercial replay
 
-For each delivery day, the same optimization is solved with $\kappa=f+w$, where $f$ is the trading fee and $w$ is the economic wear provision (both EUR/MWh of grid-side throughput). With realized prices $\pi_t$ and annual fixed OPEX $F$ (EUR/year), the reported daily economic surplus is
+Let $q$ index local delivery days and $T_q$ be the number of intervals on day $q$ (23, 24 or 25 for the historical hourly products). Define $\mathcal{T}_q=\{0,\ldots,T_q-1\}$ and $\mathcal{K}_q=\{0,\ldots,T_q\}$. Daily quantities carry both day and interval indices: forecast $p_{q,t}$, realized price $\pi_{q,t}$, duration $h_{q,t}$, dispatch $c_{q,t},d_{q,t}$ and boundary energy $e_{q,k}$. The daily solver uses $\kappa=f+w$, where $f$ is the trading fee and $w$ is the economic wear provision (EUR/MWh of grid-side throughput). Annual fixed OPEX is $F$ (EUR/year).
+
+The realized economic surplus for day $q$ is
 
 ```math
-B=\sum_{t\in\mathcal{T}}
-[\pi_t(d_t-c_t)-(f+w)(c_t+d_t)]\Delta t_t
--\frac{F\sum_{t\in\mathcal{T}}\Delta t_t}{365.25\times24}.
+B_q=\sum_{t\in\mathcal{T}_q}
+\left[\pi_{q,t}(d_{q,t}-c_{q,t})-(f+w)(c_{q,t}+d_{q,t})\right]h_{q,t}
+-\frac{F\sum_{t\in\mathcal{T}_q}h_{q,t}}{365.25\times24}.
 ```
 
-Fixed OPEX is independent of dispatch and is therefore excluded from the solver objective. Available capacity is updated between daily solves using the optional ageing model described below; the daily terminal target is half of that day's available capacity, while initial stored energy is carried from the previous day. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
+Let $Q$ be the number of delivery days. The reported period surplus is $\sum_{q=0}^{Q-1}B_q$. Fixed OPEX is independent of dispatch and therefore excluded from the solver objective.
+
+Let $E_{\mathrm{nom}}$ be nameplate capacity and $H_q$ be state of health at the start of day $q$. Available capacity is $E_{\max,q}=E_{\mathrm{nom}}H_q$. The daily energy boundary conditions are
+
+```math
+\begin{aligned}
+e_{0,0}&=\tfrac12 E_{\mathrm{nom}},\\
+e_{q,T_q}&=\tfrac12 E_{\max,q}
+&&q=0,\ldots,Q-1,\\
+e_{q+1,0}&=e_{q,T_q}
+&&q=0,\ldots,Q-2.
+\end{aligned}
+```
+
+The initial state of health is $H_0=1$. Capacity is updated between daily solves using the optional ageing model described below; stored MWh are carried without rescaling. Ageing, CAPEX and risk metrics are not jointly optimized over the multi-year horizon.
 
 Implementation: [DP and MILP solvers](src/bess/optimize.py), [physical replay](src/bess/model.py), and [commercial replay](src/bess/commercial.py).
 
