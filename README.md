@@ -56,13 +56,13 @@ All indices are zero-based, matching the Python implementation.
 |---|---|
 | $T$ | Number of dispatch intervals in one optimization horizon |
 | $\mathcal{T}=\{0,\ldots,T-1\}$ | Dispatch intervals, indexed by $t$ |
-| $\mathcal{K}=\{0,\ldots,T\}$ | Energy boundaries, indexed by $k$ |
+| $\mathcal{K}=\{0,\ldots,T\}$ | Energy boundaries, indexed by $t$ (or $k$ in DP) |
 | $S$ | Number of uniform DP base-grid points, with $S\geq2$ |
 | $j$ | Base-grid index, from 0 to $S-1$ |
 | $M$ | Number of distinct DP states after adding the endpoints |
 | $i,\ell$ | Current and successor DP grid indices, from 0 to $M-1$ |
 
-Interval $t$ connects energy boundary $k=t$ to boundary $k=t+1$. Thus there are $T$ power decisions and $T+1$ energy states; no dispatch decision exists at $t=T$.
+Interval $t$ connects energy boundary $t$ to boundary $t+1$. Thus there are $T$ power decisions and $T+1$ energy states; no dispatch decision exists at $t=T$.
 
 ### Parameters
 
@@ -86,7 +86,7 @@ The retention factor is $\rho_t=(1-\lambda)^{h_t}$, with duration expressed nume
 |---|---|---|
 | $c_t$ | Grid-side charging power, interval $t$ | Nonnegative continuous, MW |
 | $d_t$ | Grid-side discharging power, interval $t$ | Nonnegative continuous, MW |
-| $e_k$ | Stored energy at boundary $k$ | Continuous in MILP; grid-valued in DP, MWh |
+| $e_t$ | Stored energy at boundary $t\in\mathcal{K}$ | Continuous in MILP; grid-valued in DP, MWh |
 | $z_t$ | MILP charging mode, interval $t$ | Binary |
 
 ### Mixed-integer linear programming (MILP)
@@ -106,7 +106,7 @@ subject to
 e_{t+1}&=\rho_t e_t+\eta_{\mathrm{c}}c_t h_t
 -\frac{d_t h_t}{\eta_{\mathrm{d}}}
 &&\forall t\in\mathcal{T},\\
-0\le e_k&\le E_{\max} &&\forall k\in\mathcal{K},\\
+0\le e_t&\le E_{\max} &&\forall t\in\mathcal{K},\\
 0\le c_t&\le P_{\max}z_t &&\forall t\in\mathcal{T},\\
 0\le d_t&\le P_{\max}(1-z_t) &&\forall t\in\mathcal{T},\\
 z_t&\in\{0,1\} &&\forall t\in\mathcal{T},\\
@@ -115,7 +115,7 @@ e_T&=E_{\mathrm{term}}.
 \end{aligned}
 ```
 
-Self-discharge applies to beginning-of-interval inventory. Binary mode constraints prohibit simultaneous charging and discharging while permitting idle operation. SciPy/HiGHS minimizes the negative of the stated objective.
+The energy bound uses the boundary set $\mathcal{K}$, including $t=T$; power and mode constraints use the dispatch set $\mathcal{T}$, ending at $t=T-1$. Self-discharge applies to beginning-of-interval inventory. Binary mode constraints prohibit simultaneous charging and discharging while permitting idle operation. SciPy/HiGHS minimizes the negative of the stated objective.
 
 ### Dynamic programming (DP)
 
